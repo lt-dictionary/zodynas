@@ -31,6 +31,15 @@ describe('labels', () => {
 		expect([heading('imperative'), tableTitleText('imperative'), tableTitleText('declension')]).toEqual(['Forma', 'Liepiamoji nuosaka', 'Linksniavimas']);
 	});
 
+	test('every pronoun type has a Lithuanian text', () => {
+		expect(['personal', 'demonstrative', 'interrogative', 'other'].map((key) => label(key).text)).toEqual([
+			'asmeninis įvardis',
+			'parodomasis įvardis',
+			'klausiamasis įvardis',
+			'kitas įvardis'
+		]);
+	});
+
 	test('parts of speech and languages have Lithuanian names', () => {
 		expect([PARTS_OF_SPEECH.adjective, PARTS_OF_SPEECH.preposition, LANGUAGES.en, LANGUAGES.ru, LANGUAGES.de]).toEqual(['būdvardis', 'prielinksnis', 'anglų', 'rusų', 'vokiečių']);
 	});

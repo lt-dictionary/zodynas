@@ -35,9 +35,15 @@ describe('addresses', () => {
 		for (const entry of realEntries()) expect(pages.has(`${entry.key}.html`)).toBe(true);
 	});
 
-	test('the adjective kìtas has a page and the pronoun kitas, which the release leaves out, has none', () => {
+	test('the adjective kìtas and the pronoun kìtas each have a page', () => {
 		expect(pageOf('adjective/kitas.html')).toContain('>kitas</h1>\n<p class="stress">Kirčiavimas: kìtas</p>');
-		expect(real!.has('pronoun/kitas.html')).toBe(false);
+		expect(pageOf('pronoun/kitas.html')).toContain('>kitas</h1>\n<p class="stress">Kirčiavimas: kìtas</p>');
+	});
+
+	test('the personal pronoun aš has a page with its type and the genitive manę̃s', () => {
+		const page = pageOf('pronoun/as.html');
+		expect(page).toContain('asmeninis įvardis');
+		expect(page).toContain('manę̃s');
 	});
 
 	test('the release has no function words, so there is no preposition/po.html and no particle/taip-pat.html', () => {

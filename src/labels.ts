@@ -56,6 +56,7 @@ export const LABELS: Record<string, Label> = {
 	imperfective: { text: 'eigos veikslas' },
 	perfective: { text: 'įvykio veikslas' },
 	biaspectual: { text: 'dvigubas veikslas' },
+	personal: { text: 'asmeninis įvardis' },
 	interrogative: { text: 'klausiamasis įvardis' },
 	demonstrative: { text: 'parodomasis įvardis' },
 	other: { text: 'kitas įvardis' },
