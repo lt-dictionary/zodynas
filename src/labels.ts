@@ -98,6 +98,20 @@ export const CASE_QUESTIONS: Record<string, string> = {
 	locative: 'kur?'
 };
 
+/** The Lithuanian label of each role a verb frame's slot can have. */
+export const ROLE_LABELS: Record<string, string> = {
+	PAT: 'Objektas',
+	MEANS: 'Priemonė',
+	ROUTE: 'Vieta',
+	DIR3: 'Kryptis'
+};
+
+export function roleLabel(key: string): string {
+	const found = ROLE_LABELS[key];
+	if (!found) throw new Error(`No Lithuanian label for the role "${key}"`);
+	return found;
+}
+
 export function label(key: string): Label {
 	const found = LABELS[key];
 	if (!found) throw new Error(`No Lithuanian text for the label key "${key}"`);
@@ -167,6 +181,10 @@ export function missingLabels(entries: { key: string; display: Display }[]): str
 		display.senses.forEach((sense) => languages(sense.translations));
 		[...display.synonyms, ...display.antonyms].forEach((related) => languages(related.translations));
 		display.participles.forEach((participle) => need(LABELS, '', participle.type));
+		for (const slot of display.frame) {
+			need(ROLE_LABELS, 'role:', slot.role);
+			need(CASE_QUESTIONS, 'case question:', slot.case);
+		}
 	}
 	return [...missing].sort();
 }

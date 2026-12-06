@@ -33,6 +33,8 @@ export function toEntry(entry: ReleaseEntry): Entry {
 		collocations: [],
 		synonyms: [],
 		antonyms: [],
+		frame: [],
+		usedIn: [],
 		...entry
 	};
 	return { key: entry.key, baseForm: entry.baseForm, plain: entry.plain, display };

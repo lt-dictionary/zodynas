@@ -299,3 +299,39 @@ describe('language marks', () => {
 		expect(page).toMatch(/<abbr title="anglų">EN<\/abbr><\/dt><dd lang="en">/);
 	});
 });
+
+describe('usage sections', () => {
+	/** The text of a page's section, from its heading to the next one. */
+	const sectionOf = (page: string, heading: string) => {
+		const start = page.indexOf(`>${heading}</h2>`);
+		if (start < 0) return null;
+		const next = page.indexOf('<h2', start + 1);
+		return page.slice(start, next < 0 ? undefined : next);
+	};
+
+	test('the page of važiúoti lists Priemonė (kuo?) with links to the vehicles, and Kryptis (į ką?) with į as text and links to the cities', () => {
+		const section = sectionOf(pageOf('verb/vaziuoti.html'), 'Vartojimas')!;
+		expect(section).toContain('Priemonė <span class="note">(kuo?)</span>: <a href="../noun/automobilis.html">automobiliù</a>, <a href="../noun/traukinys.html">tráukiniu</a>, <a href="../noun/autobusas.html">autobusù</a>');
+		const direction = section.split('<li>').find((line) => line.startsWith('Kryptis'))!;
+		expect(direction).toContain('(į ką?)');
+		expect(direction).not.toContain('>į</a>');
+		for (const city of ['vilnius', 'kaunas', 'klaipeda', 'palanga']) expect(direction).toContain(`į <a href="../noun/${city}.html">`);
+		expect(section).toContain('<a href="../noun/gatve.html">gatvè</a>');
+	});
+
+	test('the page of gãtvė lists eĩti gatvè, pereĩti gãtvę and važiúoti gatvè with links to the verbs', () => {
+		const items = [...sectionOf(pageOf('noun/gatve.html'), 'Vartojama su')!.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]);
+		expect(items).toEqual([
+			'<a href="../verb/eiti.html">eĩti</a> gatvè',
+			'<a href="../verb/pereiti.html">pereĩti</a> gãtvę',
+			'<a href="../verb/vaziuoti.html">važiúoti</a> gatvè'
+		]);
+	});
+
+	test('the pages of sakýti and výras have neither usage section', () => {
+		for (const path of ['verb/sakyti.html', 'noun/vyras.html']) {
+			expect(sectionOf(pageOf(path), 'Vartojimas'), path).toBeNull();
+			expect(sectionOf(pageOf(path), 'Vartojama su'), path).toBeNull();
+		}
+	});
+});

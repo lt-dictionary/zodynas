@@ -31,6 +31,13 @@ export type Related = { text: string; entry?: string; translations: Translations
 export type Participle = { text: string; type: string; entry: string };
 export type Idiom = { text: string; entry: string };
 
+/** A word of a verb frame, with the key of its entry when the entry is published. */
+export type Linked = { text: string; entry?: string };
+/** A slot of a verb's frame: its role, the case and number it asks for, and each filler's form there. */
+export type FrameSlot = { role: string; case: string; number: string; preposition?: Linked; fillers: Linked[] };
+/** A slot of a verb frame that an entry fills, with the entry's form there. */
+export type FrameUse = { verb: Linked; role: string; case: string; preposition?: Linked; text: string };
+
 /** `source`: the name of the sense's source. `case`: the case key a sense of a preposition is used with. */
 export type Sense = { text: string; translations: Record<string, string>; source?: { name: string }; case?: string; examples: Example[] };
 
@@ -56,6 +63,8 @@ export type ReleaseEntry = {
 	participles: Participle[];
 	idioms: Idiom[];
 	categories: CategoryPosition[];
+	frame?: FrameSlot[];
+	usedIn?: FrameUse[];
 	translations?: Translations;
 	senses?: Sense[];
 	examples?: Example[];

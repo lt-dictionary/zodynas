@@ -1,10 +1,10 @@
 {
 	"lt-dictionary": {
 		"repository": "lt-dictionary/lt-dictionary",
-		"commit": "1a571c35f2d715f693610204306edb65079b93b4"
+		"commit": "6f149fd2831998cafa9b21da88c8c8cac16efe79"
 	},
 	"lt-categories": {
 		"repository": "lt-dictionary/lt-categories",
-		"commit": "cbe9d5b6c100e65068fd24a7c3a70d003b137ba4"
+		"commit": "a5924a809fc4519e379dd0894c1d69765f8ab04b"
 	}
 }

@@ -15,6 +15,14 @@ describe('labels', () => {
 		expect(() => planSite([broken, ...rest], { css })).toThrow(/aorist/);
 	});
 
+	test('a frame slot with a role that has no Lithuanian label fails the build and names the role', () => {
+		const entries = realEntries();
+		const index = entries.findIndex((entry) => entry.display.frame.length);
+		const verb = entries[index];
+		const broken = { ...verb, display: { ...verb.display, frame: [{ ...verb.display.frame[0], role: 'TWHEN' }] } };
+		expect(() => planSite([...entries.slice(0, index), broken, ...entries.slice(index + 1)], { css })).toThrow(/TWHEN/);
+	});
+
 	test('a translation language without a Lithuanian name fails the build', () => {
 		const [first] = realEntries();
 		const broken = { ...first, display: { ...first.display, translations: { ...first.display.translations, fr: ['clair'] } } };

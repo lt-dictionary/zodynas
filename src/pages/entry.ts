@@ -1,6 +1,6 @@
-import type { Display, Example, Related, Table, Translations } from '../data';
+import type { Display, Example, FrameSlot, FrameUse, Linked, Related, Table, Translations } from '../data';
 
-import { caseQuestion, heading, label, languageName, partOfSpeech, tableTitleText } from '../labels';
+import { caseQuestion, heading, label, languageName, partOfSpeech, roleLabel, tableTitleText } from '../labels';
 import { type Crumb, href, html, Html, join, page } from '../html';
 
 /** One scheme's published categories the entry belongs to, as links. */
@@ -44,7 +44,9 @@ export function entryPage({ key, display, listing, baseUrl, categories = [], sha
 		listSection(
 			'Pastovieji junginiai',
 			display.idioms.map((idiom) => link(idiom.text, idiom.entry))
-		)
+		),
+		frameSection(display.frame, link),
+		usesSection(display.usedIn, link)
 	];
 
 	const facts = [
@@ -181,6 +183,33 @@ function examplesSection(examples: Example[]): Html | null {
 
 function listSection(heading: string, items: Html[]): Html | null {
 	return items.length ? section(heading, html`<ul>${items.map((item) => html`<li>${item}</li>`)}</ul>`) : null;
+}
+
+type LinkTo = (text: string, entry: string | undefined) => Html;
+
+/** A word of a frame after its slot's preposition, when the slot has one: `į Kauną`. */
+function afterPreposition(preposition: Linked | undefined, word: Html, link: LinkTo): Html {
+	return preposition ? html`${link(preposition.text, preposition.entry)} ${word}` : word;
+}
+
+/** A verb's slots, one line each: the role, the case question and the fillers in the form the slot asks for. */
+function frameSection(slots: FrameSlot[], link: LinkTo): Html | null {
+	return listSection(
+		'Vartojimas',
+		slots.map((slot) => {
+			const question = slot.preposition ? `${slot.preposition.text} ${caseQuestion(slot.case)}` : caseQuestion(slot.case);
+			const fillers = slot.fillers.map((filler) => afterPreposition(slot.preposition, link(filler.text, filler.entry), link));
+			return html`${roleLabel(slot.role)} <span class="note">(${question})</span>: ${join(fillers, ', ')}`;
+		})
+	);
+}
+
+/** The verbs whose slots the entry fills, each read as a phrase: `važiúoti gatvè`. */
+function usesSection(uses: FrameUse[], link: LinkTo): Html | null {
+	return listSection(
+		'Vartojama su',
+		uses.map((use) => html`${link(use.verb.text, use.verb.entry)} ${afterPreposition(use.preposition, html`${use.text}`, link)}`)
+	);
 }
 
 function relatedSection(heading: string, items: Related[], link: (text: string, entry: string | undefined) => Html): Html | null {
