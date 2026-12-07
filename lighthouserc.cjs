@@ -4,7 +4,7 @@
  * little on how fast the machine running the check is.
  */
 const PORT = 4174;
-const PAGES = ['index.html', 'letters/p.html', 'verb/aplankyti.html', 'verb/ryskinti.html', 'adjective/aiskus.html', 'categories/topic/colors.html'];
+const PAGES = ['index.html', 'letters/p.html', 'verb/aplankyti.html', 'verb/ryskinti.html', 'adjective/aiskus.html', 'categories/topic/colors.html', 'sakiniai/vaziuoti.html'];
 
 module.exports = {
 	ci: {

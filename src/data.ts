@@ -86,3 +86,10 @@ export type ReleaseScheme = { id: string; names: Names };
 
 /** `categories/<id>.json` of the categories release. */
 export type ReleaseCategory = { id: string; scheme: string; position: number; names: Names; members: { text: string; pos: string }[] };
+
+/** `sentences/verb/<slug>.json` of the dictionary release: what the engine under `sentence/` composes a verb's sentences from. */
+export type SentenceFile = {
+	verb: string;
+	parts: import('lt-sentence').Parts;
+	lemmas: Record<string, { plain: string; gender?: 'masculine' | 'feminine'; cells: Record<string, string[]> }>;
+};

@@ -4,11 +4,17 @@ The static website of a Lithuanian dictionary of inflected forms, published at <
 
 Every page is plain HTML and CSS and works without JavaScript, opened from a server or from disk.
 
+## Sentence builder
+
+For each verb whose release entry has a frame, `sakiniai/<slug>.html` composes sentences with that verb, and `sakiniai/index.html` lists these pages. Without JavaScript a builder page lists five example sentences composed when the site is built. With JavaScript it shows controls for the subject, the tense, the time word and each word the verb takes, a button for another random sentence, and two exercises made from the sentence: fill in the verb, or fill in a noun group. The page carries its data and its script inline, so it also works opened from disk.
+
+The sentences are composed by the sentence engine that the dictionary release carries in `data/lt-dictionary/sentence/`, from the files `data/lt-dictionary/sentences/verb/<slug>.json`. The build bundles that engine into the pages; this repository holds no copy of it.
+
 ## Data
 
 The website builds from two data repositories:
 
-- [lt-dictionary/lt-dictionary](https://github.com/lt-dictionary/lt-dictionary): one JSON file per entry with its paradigm tables.
+- [lt-dictionary/lt-dictionary](https://github.com/lt-dictionary/lt-dictionary): one JSON file per entry with its paradigm tables, the sentence files of verbs with a frame, and the sentence engine.
 - [lt-dictionary/lt-categories](https://github.com/lt-dictionary/lt-categories): categories of words, such as months or colours.
 
 `data.lock.json` names the commit of each data repository that the site is built from. A change of the data changes that file, and the push builds and deploys the site.
@@ -29,7 +35,7 @@ The site is written to `dist/`. Open `dist/index.html` in a browser. Set `WEBSIT
 Checks of the built site:
 
 ```sh
-npm run check:static                   # page weight and script language level
+npm run check:static                   # page weight and script language level, inline scripts included
 npx playwright install chromium
 npm run check:browser                  # accessibility (axe), layout and loading budgets (Lighthouse)
 ```

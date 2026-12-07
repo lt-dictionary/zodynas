@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 
 import { classify, type Classification } from './categories';
-import type { Display, Entry, ReleaseCategory, ReleaseEntry, ReleaseScheme } from './data';
+import type { Display, Entry, ReleaseCategory, ReleaseEntry, ReleaseScheme, SentenceFile } from './data';
 
 function jsonFiles(dir: string, prefix = ''): string[] {
 	return readdirSync(join(dir, prefix))
@@ -66,6 +66,26 @@ export function readClassification(dir: string, entries: Entry[]): Classificatio
 	const schemes = jsonFiles(join(dir, 'schemes')).map((path) => readJson(join(dir, 'schemes', path)) as ReleaseScheme);
 	const categories = jsonFiles(join(dir, 'categories')).map((path) => readJson(join(dir, 'categories', path)) as ReleaseCategory);
 	return classify(schemes, categories, entries);
+}
+
+/**
+ * The sentence files of the dictionary release, each validated against the release's own schema. A
+ * release without `sentences/` gives none, so the site has no builder pages.
+ */
+export function readSentences(dir: string): SentenceFile[] {
+	const sentencesDir = join(dir, 'sentences');
+	if (!existsSync(sentencesDir)) return [];
+	const validate = new Ajv2020({ strict: true, allErrors: true }).compile(readJson(join(dir, 'schema/sentences.schema.json')) as object);
+	const problems: string[] = [];
+	const files: SentenceFile[] = [];
+	for (const path of jsonFiles(sentencesDir)) {
+		const json = readJson(join(sentencesDir, path));
+		if (!validate(json)) for (const error of validate.errors ?? []) problems.push(`sentences/${path}${error.instancePath} ${error.message}`);
+		else if (`${(json as SentenceFile).verb}.json` !== path) problems.push(`sentences/${path} declares the verb ${(json as SentenceFile).verb}`);
+		else files.push(json as SentenceFile);
+	}
+	if (problems.length) throw new Error(`The dictionary release at ${dir} has sentence files the website cannot read:\n${problems.map((p) => `  ${p}`).join('\n')}`);
+	return files;
 }
 
 /** Both releases: the entries, and the classification whose membership and order come from the entries. */

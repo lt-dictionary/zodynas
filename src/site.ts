@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { Entry } from './data';
+import type { Entry, SentenceFile } from './data';
 
 import { beginning, compareEntries, compareText, firstLetter } from './alphabet';
 import { categoryPath, type Classification, NO_CLASSIFICATION, published, schemePath } from './categories';
 import { missingLabels } from './labels';
+import { BUILDER_INDEX, builderIndexPage, builderPage, builderPath } from './pages/builder';
 import { categoryPage, schemePage } from './pages/categories';
 import { type CategoryLine, entryPage, entryPath } from './pages/entry';
 import { beginningPage, beginningPath, indexPage, type Letter, LETTER_LIMIT, letterPage, letterPath, upper } from './pages/index';
@@ -44,12 +45,22 @@ export function groupByLetter(entries: Entry[], limit = LETTER_LIMIT): Letter<En
 		});
 }
 
-export type SiteOptions = { css: string; baseUrl?: string; letterLimit?: number; sitemapLimit?: number; classification?: Classification };
+export type SiteOptions = {
+	css: string;
+	baseUrl?: string;
+	letterLimit?: number;
+	sitemapLimit?: number;
+	classification?: Classification;
+	/** The sentence files of the dictionary release: one builder page per published verb. */
+	sentences?: SentenceFile[];
+	/** The builder pages' compiled script, inlined in each; left out by tests that read only the static pages. */
+	builderScript?: string;
+};
 
 /** Every file of the site, path to content. */
 export function planSite(
 	entries: Entry[],
-	{ css, baseUrl, letterLimit, sitemapLimit, classification = NO_CLASSIFICATION }: SiteOptions
+	{ css, baseUrl, letterLimit, sitemapLimit, classification = NO_CLASSIFICATION, sentences = [], builderScript }: SiteOptions
 ): Map<string, string> {
 	const missing = missingLabels(entries);
 	if (missing.length) throw new Error(`No English text for these label keys: ${missing.join(', ')}`);
@@ -71,7 +82,15 @@ export function planSite(
 		return lines;
 	};
 
-	files.set('index.html', indexPage(letters, baseUrl, shown.schemes.map((scheme) => ({ text: scheme.name, path: schemePath(scheme.id) }))));
+	const byKey = new Map(entries.map((entry) => [entry.key, entry]));
+	const builders = sentences
+		.filter((file) => byKey.has(file.verb))
+		.sort((a, b) => compareEntries(byKey.get(a.verb)!, byKey.get(b.verb)!));
+	const builderOf = new Map(builders.map((file) => [file.verb, builderPath(file.verb)]));
+	for (const file of builders) files.set(builderPath(file.verb), builderPage(file, byKey.get(file.verb)!.baseForm, baseUrl, builderScript));
+	if (builders.length) files.set(BUILDER_INDEX, builderIndexPage(builders.map((file) => ({ verb: file.verb, baseForm: byKey.get(file.verb)!.baseForm })), baseUrl));
+
+	files.set('index.html', indexPage(letters, baseUrl, shown.schemes.map((scheme) => ({ text: scheme.name, path: schemePath(scheme.id) })), builders.length > 0));
 	files.set('404.html', notFoundPage(css, baseUrl));
 	files.set('site.css', css);
 	files.set('.nojekyll', '');
@@ -90,7 +109,7 @@ export function planSite(
 			const listing = letter.beginnings ? [letterCrumb, { text: upper(group.text), path: group.path }] : [letterCrumb];
 			for (const entry of group.entries) {
 				const sharesTitle = titleCount.get(titleOf(entry))! > 1;
-				files.set(entryPath(entry.key), entryPage({ key: entry.key, display: entry.display, listing, baseUrl, categories: linesOf(entry.display), sharesTitle }));
+				files.set(entryPath(entry.key), entryPage({ key: entry.key, display: entry.display, listing, baseUrl, categories: linesOf(entry.display), sharesTitle, builder: builderOf.get(entry.key) }));
 			}
 		}
 	}

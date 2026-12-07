@@ -29,7 +29,7 @@ export function upper(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function indexPage(letters: Letter[], baseUrl?: string, schemes: Crumb[] = []): string {
+export function indexPage(letters: Letter[], baseUrl?: string, schemes: Crumb[] = [], builder = false): string {
 	const path = 'index.html';
 	return page({
 		path,
@@ -45,6 +45,12 @@ ${
 	schemes.length
 		? html`<h2>Naršyti pagal</h2>
 <ul class="categories-list">${schemes.map((scheme) => html`<li><a href="${href(path, scheme.path)}">${scheme.text}</a></li>`)}</ul>
+`
+		: ''
+}${
+	builder
+		? html`<h2>Sakiniai</h2>
+<p><a href="${href(path, 'sakiniai/index.html')}">Sakinių konstruktorius</a>: sudarykite sakinį su veiksmažodžiu ir įrašykite praleistą žodį.</p>
 `
 		: ''
 }`

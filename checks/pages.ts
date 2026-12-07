@@ -1,4 +1,4 @@
-/** The pages the browser checks open: the index, letter pages, one entry per part of speech of the release, a scheme and a category page. */
+/** The pages the browser checks open: the index, letter pages, one entry per part of speech of the release, a scheme and a category page, and a builder page. */
 export const CHECKED_PAGES = [
 	'index.html',
 	'letters/p.html',
@@ -10,5 +10,6 @@ export const CHECKED_PAGES = [
 	'verb/ryskinti.html',
 	'verb/aplankyti.html',
 	'categories/topic.html',
-	'categories/topic/months.html'
+	'categories/topic/months.html',
+	'sakiniai/vaziuoti.html'
 ];

@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { overBudget } from '../checks/budgets';
+import { extractInlineModules, overBudget } from '../checks/budgets';
 import { planSite } from '../src/site';
 import { cleanUp, css, realEntries, tempDir } from './helpers';
 
@@ -45,6 +45,18 @@ describe('page weight budget', () => {
 	test('fails a page loading more than 20 KB of scripts', () => {
 		const dir = site({ 'app.js': incompressible(22 * 1024), 'index.html': '<script type="module" src="app.js"></script>' });
 		expect(overBudget(dir).some((p) => p.includes('of scripts'))).toBe(true);
+	});
+
+	test('counts an inline module script among the scripts of its page', () => {
+		const dir = site({ 'sakiniai/x.html': `<script type="module">${incompressible(22 * 1024)}</script>` });
+		expect(overBudget(dir).some((p) => p.startsWith('sakiniai/x.html:') && p.includes('of scripts'))).toBe(true);
+	});
+
+	test('writes each distinct inline module script out once, for the language level check', () => {
+		const dir = site({ 'a.html': '<script type="module">let a = 1;</script>', 'b.html': '<script type="module">let a = 1;</script><script type="application/json">{}</script>' });
+		const out = tempDir('website-inline-');
+		expect(extractInlineModules(dir, out)).toBe(1);
+		expect(readdirSync(out).map((name) => readFileSync(join(out, name), 'utf8'))).toEqual(['let a = 1;']);
 	});
 });
 

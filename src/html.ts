@@ -71,9 +71,11 @@ export type PageOptions = {
 	/** Inline stylesheet instead of the shared file; for the not-found page, see notFoundPage. */
 	inlineCss?: string;
 	noindex?: boolean;
+	/** Elements added at the end of the head, such as a page's data and its module script. */
+	head?: Html;
 };
 
-export function page({ path, title, description, crumbs, main, baseUrl, inlineCss, noindex }: PageOptions): string {
+export function page({ path, title, description, crumbs, main, baseUrl, inlineCss, noindex, head }: PageOptions): string {
 	const style = inlineCss === undefined ? html`<link rel="stylesheet" href="${href(path, 'site.css')}">` : html`<style>${new Html(inlineCss)}</style>`;
 	const canonical = baseUrl ? html`<link rel="canonical" href="${absolute(baseUrl, path)}">` : '';
 	const nav = crumbs
@@ -89,7 +91,7 @@ ${html`<html lang="lt">
 <title>${title}</title>
 <meta name="description" content="${description}">
 ${noindex ? html`<meta name="robots" content="noindex">\n` : ''}${canonical}${style}
-</head>
+${head ?? ''}</head>
 <body>
 <a class="skip" href="#content">Pereiti prie turinio</a>
 ${nav}

@@ -3,7 +3,7 @@
  *
  * Run with:  make website-check
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -22,6 +22,15 @@ export const BUDGETS = {
 export type PageWeight = { path: string; total: number; scripts: number };
 
 const gzipped = (file: string) => gzipSync(readFileSync(file), { level: 9 }).length;
+const gzippedText = (text: string) => gzipSync(Buffer.from(text), { level: 9 }).length;
+
+/**
+ * The bodies of a page's inline module scripts. A page that must work opened from disk inlines its
+ * script, since browsers refuse to load a module script file from a file: address.
+ */
+export function inlineModules(content: string): string[] {
+	return [...content.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+}
 
 /** Site paths a page loads, resolved from its relative references. */
 function references(dir: string, path: string, pattern: RegExp): string[] {
@@ -37,7 +46,8 @@ export function weigh(dir: string): { pages: PageWeight[]; stylesheets: { path: 
 		.map((path) => {
 			const css = references(dir, path, /<link rel="stylesheet" href="([^"]+)">/g);
 			const js = references(dir, path, /<script[^>]*\ssrc="([^"]+)"/g);
-			const scripts = js.reduce((sum, file) => sum + gzipped(join(dir, file)), 0);
+			const inline = inlineModules(readFileSync(join(dir, path), 'utf8'));
+			const scripts = js.reduce((sum, file) => sum + gzipped(join(dir, file)), 0) + inline.reduce((sum, body) => sum + gzippedText(body), 0);
 			const total = gzipped(join(dir, path)) + css.reduce((sum, file) => sum + gzipped(join(dir, file)), 0) + scripts;
 			return { path, total, scripts };
 		});
@@ -62,12 +72,23 @@ function searchIndexProblems(dir: string, kb: (bytes: number) => string): string
 	return size > BUDGETS.searchIndex ? [`${SEARCH_INDEX_PATH}: ${kb(size)} with gzip, over ${kb(BUDGETS.searchIndex)}`] : [];
 }
 
+/** Writes each distinct inline module script of the site into [out] as a file, for the language level check. */
+export function extractInlineModules(dir: string, out: string): number {
+	rmSync(out, { recursive: true, force: true });
+	mkdirSync(out, { recursive: true });
+	const bodies = new Set<string>();
+	for (const path of listFiles(dir).filter((p) => p.endsWith('.html'))) for (const body of inlineModules(readFileSync(join(dir, path), 'utf8'))) bodies.add(body);
+	[...bodies].forEach((body, index) => writeFileSync(join(out, `inline-${index + 1}.js`), body));
+	return bodies.size;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	const dir = process.argv[2];
+	const [dir, inlineOut] = process.argv.slice(2);
 	if (!dir) {
-		console.error('Usage: budgets <built site folder>');
+		console.error('Usage: budgets <built site folder> [folder for the inline module scripts]');
 		process.exit(1);
 	}
+	if (inlineOut) extractInlineModules(dir, inlineOut);
 	const problems = overBudget(dir);
 	const heaviest = weigh(dir).pages.sort((a, b) => b.total - a.total)[0];
 	if (problems.length) {

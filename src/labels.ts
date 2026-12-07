@@ -106,6 +106,34 @@ export const ROLE_LABELS: Record<string, string> = {
 	DIR3: 'Kryptis'
 };
 
+/**
+ * The words of the builder page's controls and exercises. The builder script receives them in the
+ * page's data, so its bundle does not carry the other labels.
+ */
+export const BUILDER_LABELS = {
+	title: 'sakinių konstruktorius',
+	index: 'Sakinių konstruktorius',
+	examples: 'Sakinių pavyzdžiai',
+	compose: 'Sudarykite sakinį',
+	subject: 'Asmuo',
+	tense: 'Laikas',
+	marker: 'Laiko žodis',
+	none: 'nėra',
+	determiner: 'Įvardis',
+	adjective: 'Būdvardis',
+	another: 'Kitas sakinys',
+	exercise: 'Pratimas',
+	fillVerb: 'Įrašykite veiksmažodį',
+	fillGroup: 'Įrašykite žodžių junginį',
+	answer: 'Atsakymas',
+	check: 'Tikrinti',
+	right: 'Teisingai!',
+	wrong: 'Neteisingai. Teisingas atsakymas:',
+	tenses: { present: 'esamasis', past: 'būtasis kartinis', future: 'būsimasis' }
+};
+
+export type BuilderLabels = typeof BUILDER_LABELS;
+
 export function roleLabel(key: string): string {
 	const found = ROLE_LABELS[key];
 	if (!found) throw new Error(`No Lithuanian label for the role "${key}"`);

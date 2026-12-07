@@ -1,6 +1,6 @@
 import type { Display, Example, FrameSlot, FrameUse, Linked, Related, Table, Translations } from '../data';
 
-import { caseQuestion, heading, label, languageName, partOfSpeech, roleLabel, tableTitleText } from '../labels';
+import { BUILDER_LABELS, caseQuestion, heading, label, languageName, partOfSpeech, roleLabel, tableTitleText } from '../labels';
 import { type Crumb, href, html, Html, join, page } from '../html';
 
 /** One scheme's published categories the entry belongs to, as links. */
@@ -15,13 +15,15 @@ export type EntryPage = {
 	categories?: CategoryLine[];
 	/** Another entry has the same plain base form and part of speech: the title names the stressed one too. */
 	sharesTitle?: boolean;
+	/** The site path of the verb's builder page, when it has one. */
+	builder?: string;
 };
 
 export function entryPath(key: string): string {
 	return `${key}.html`;
 }
 
-export function entryPage({ key, display, listing, baseUrl, categories = [], sharesTitle = false }: EntryPage): string {
+export function entryPage({ key, display, listing, baseUrl, categories = [], sharesTitle = false, builder }: EntryPage): string {
 	const path = entryPath(key);
 	const pos = key.split('/')[0];
 	const link = (text: string, entry: string | undefined) =>
@@ -45,7 +47,7 @@ export function entryPage({ key, display, listing, baseUrl, categories = [], sha
 			'Pastovieji junginiai',
 			display.idioms.map((idiom) => link(idiom.text, idiom.entry))
 		),
-		frameSection(display.frame, link),
+		frameSection(display.frame, link, builder ? href(path, builder) : undefined),
 		usesSection(display.usedIn, link)
 	];
 
@@ -192,15 +194,21 @@ function afterPreposition(preposition: Linked | undefined, word: Html, link: Lin
 	return preposition ? html`${link(preposition.text, preposition.entry)} ${word}` : word;
 }
 
-/** A verb's slots, one line each: the role, the case question and the fillers in the form the slot asks for. */
-function frameSection(slots: FrameSlot[], link: LinkTo): Html | null {
-	return listSection(
+/**
+ * A verb's slots, one line each: the role, the case question and the fillers in the form the slot asks
+ * for, then the link to the verb's builder page when it has one.
+ */
+function frameSection(slots: FrameSlot[], link: LinkTo, builder: string | undefined): Html | null {
+	if (!slots.length) return null;
+	const lines = slots.map((slot) => {
+		const question = slot.preposition ? `${slot.preposition.text} ${caseQuestion(slot.case)}` : caseQuestion(slot.case);
+		const fillers = slot.fillers.map((filler) => afterPreposition(slot.preposition, link(filler.text, filler.entry), link));
+		return html`${roleLabel(slot.role)} <span class="note">(${question})</span>: ${join(fillers, ', ')}`;
+	});
+	return section(
 		'Vartojimas',
-		slots.map((slot) => {
-			const question = slot.preposition ? `${slot.preposition.text} ${caseQuestion(slot.case)}` : caseQuestion(slot.case);
-			const fillers = slot.fillers.map((filler) => afterPreposition(slot.preposition, link(filler.text, filler.entry), link));
-			return html`${roleLabel(slot.role)} <span class="note">(${question})</span>: ${join(fillers, ', ')}`;
-		})
+		html`<ul>${lines.map((line) => html`<li>${line}</li>`)}</ul>${builder ? html`
+<p><a href="${builder}">${BUILDER_LABELS.index}</a></p>` : ''}`
 	);
 }
 

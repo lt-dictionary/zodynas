@@ -5,14 +5,34 @@
  * Run with:  make website-build   (builds the releases first)
  * Directly:  node .tmp/build.mjs <dictionary folder> <categories folder> <output folder> [--base-url=https://...]
  */
-import { relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { buildSync } from 'esbuild';
+
 import { buildCss } from './css';
-import { readReleases } from './release';
+import { readReleases, readSentences } from './release';
 import { megabytes, planSite, writeSite } from './site';
 
 const PACKAGE_DIR = resolve(import.meta.dirname, '..');
+
+/**
+ * The builder pages' script, with `lt-sentence` taken from `sentence/` of the dictionary release, as
+ * this file's own bundle takes it (the alias in package.json), so pages and script share one engine.
+ */
+export function builderScript(dictionaryDir: string): string {
+	const result = buildSync({
+		entryPoints: [join(PACKAGE_DIR, 'src/builder/script.ts')],
+		alias: { 'lt-sentence': join(dictionaryDir, 'sentence/index.ts') },
+		bundle: true,
+		format: 'esm',
+		target: 'es2017',
+		minify: true,
+		write: false,
+		logLevel: 'warning'
+	});
+	return result.outputFiles[0].text;
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const [dictionaryArg, categoriesArg, outArg, ...flags] = process.argv.slice(2);
@@ -22,10 +42,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 	}
 	const baseUrl = flags.find((flag) => flag.startsWith('--base-url='))?.slice('--base-url='.length) || process.env.WEBSITE_BASE_URL || undefined;
 	try {
-		const { entries, classification } = readReleases(resolve(dictionaryArg), resolve(categoriesArg));
+		const dictionary = resolve(dictionaryArg);
+		const { entries, classification } = readReleases(dictionary, resolve(categoriesArg));
+		const sentences = readSentences(dictionary);
 		const css = buildCss(resolve(PACKAGE_DIR, 'styles/site.css'), PACKAGE_DIR);
 		const out = resolve(outArg);
-		const result = writeSite(planSite(entries, { css, baseUrl, classification }), out);
+		const script = sentences.length ? builderScript(dictionary) : undefined;
+		const result = writeSite(planSite(entries, { css, baseUrl, classification, sentences, builderScript: script }), out);
 		console.log(`Wrote ${relative(process.cwd(), out)}`);
 		console.log(`  ${entries.length} entries, ${result.files} files, ${megabytes(result.bytes)}`);
 	} catch (error) {
