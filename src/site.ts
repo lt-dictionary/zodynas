@@ -8,7 +8,7 @@ import { categoryPath, type Classification, NO_CLASSIFICATION, published, scheme
 import { missingLabels } from './labels';
 import { BUILDER_INDEX, builderIndexPage, builderPage, builderPath } from './pages/builder';
 import { categoryPage, schemePage } from './pages/categories';
-import { type CategoryLine, entryPage, entryPath } from './pages/entry';
+import { type CategoryLine, DECK_SCRIPT, entryPage, entryPath } from './pages/entry';
 import { beginningPage, beginningPath, indexPage, type Letter, LETTER_LIMIT, letterPage, letterPath, upper } from './pages/index';
 import { notFoundPage } from './pages/not-found';
 import { SEARCH_INDEX_PATH, searchIndex } from './search-index';
@@ -55,12 +55,14 @@ export type SiteOptions = {
 	sentences?: SentenceFile[];
 	/** The builder pages' compiled script, inlined in each; left out by tests that read only the static pages. */
 	builderScript?: string;
+	/** The entry pages' deck script, one file they all load; left out, the pages have no deck controls. */
+	deckScript?: string;
 };
 
 /** Every file of the site, path to content. */
 export function planSite(
 	entries: Entry[],
-	{ css, baseUrl, letterLimit, sitemapLimit, classification = NO_CLASSIFICATION, sentences = [], builderScript }: SiteOptions
+	{ css, baseUrl, letterLimit, sitemapLimit, classification = NO_CLASSIFICATION, sentences = [], builderScript, deckScript }: SiteOptions
 ): Map<string, string> {
 	const missing = missingLabels(entries);
 	if (missing.length) throw new Error(`No English text for these label keys: ${missing.join(', ')}`);
@@ -93,6 +95,7 @@ export function planSite(
 	files.set('index.html', indexPage(letters, baseUrl, shown.schemes.map((scheme) => ({ text: scheme.name, path: schemePath(scheme.id) })), builders.length > 0));
 	files.set('404.html', notFoundPage(css, baseUrl));
 	files.set('site.css', css);
+	if (deckScript !== undefined) files.set(DECK_SCRIPT, deckScript);
 	files.set('.nojekyll', '');
 	files.set(SEARCH_INDEX_PATH, `${JSON.stringify(searchIndex(entries))}\n`);
 
@@ -109,7 +112,7 @@ export function planSite(
 			const listing = letter.beginnings ? [letterCrumb, { text: upper(group.text), path: group.path }] : [letterCrumb];
 			for (const entry of group.entries) {
 				const sharesTitle = titleCount.get(titleOf(entry))! > 1;
-				files.set(entryPath(entry.key), entryPage({ key: entry.key, display: entry.display, listing, baseUrl, categories: linesOf(entry.display), sharesTitle, builder: builderOf.get(entry.key) }));
+				files.set(entryPath(entry.key), entryPage({ key: entry.key, display: entry.display, listing, baseUrl, categories: linesOf(entry.display), sharesTitle, builder: builderOf.get(entry.key), deck: deckScript !== undefined }));
 			}
 		}
 	}

@@ -70,7 +70,7 @@ describe('aiškùs', () => {
 		expect(before).not.toContain('<table>');
 		expect(plain.startsWith('Formos</h2>')).toBe(true);
 		expect(stressed.startsWith('Kirčiuotos formos</h2>')).toBe(true);
-		const genitive = (section: string) => section.split('</table>')[0].match(/<th scope="row">Kilmininkas<\/th><td>([^<]+)<\/td>/)![1];
+		const genitive = (section: string) => section.split('</table>')[0].match(/<th scope="row">Kilmininkas<\/th><td[^>]*>([^<]+)<\/td>/)![1];
 		expect([genitive(plain), genitive(stressed)]).toEqual(['aiškaus', 'aiškaũs']);
 		expect(page()).not.toContain('Formos be kirčio ženklų');
 	});
@@ -111,7 +111,7 @@ describe('aiškùs', () => {
 		for (const name of ['Vardininkas', 'Kilmininkas', 'Naudininkas', 'Galininkas', 'Įnagininkas', 'Vietininkas', 'Šauksmininkas']) {
 			expect(declension).toContain(`<th scope="row">${name}</th>`);
 		}
-		expect(declension).toMatch(/<th scope="row">Vardininkas<\/th><td>aiškùs<\/td>/);
+		expect(declension).toMatch(/<th scope="row">Vardininkas<\/th><td data-cell="declension\.masculine\.singular\.nominative">aiškùs<\/td>/);
 	});
 
 	test('every table scrolls in its own keyboard-focusable block labelled by its section heading and its caption, and no id repeats', () => {

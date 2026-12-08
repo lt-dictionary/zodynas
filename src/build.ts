@@ -34,6 +34,20 @@ export function builderScript(dictionaryDir: string): string {
 	return result.outputFiles[0].text;
 }
 
+/** The entry pages' deck script, one file at the website's root that every entry page with tables loads. */
+export function deckScript(): string {
+	const result = buildSync({
+		entryPoints: [join(PACKAGE_DIR, 'src/deck/script.ts')],
+		bundle: true,
+		format: 'esm',
+		target: 'es2017',
+		minify: true,
+		write: false,
+		logLevel: 'warning'
+	});
+	return result.outputFiles[0].text;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const [dictionaryArg, categoriesArg, outArg, ...flags] = process.argv.slice(2);
 	if (!dictionaryArg || !categoriesArg || !outArg) {
@@ -48,7 +62,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 		const css = buildCss(resolve(PACKAGE_DIR, 'styles/site.css'), PACKAGE_DIR);
 		const out = resolve(outArg);
 		const script = sentences.length ? builderScript(dictionary) : undefined;
-		const result = writeSite(planSite(entries, { css, baseUrl, classification, sentences, builderScript: script }), out);
+		const result = writeSite(planSite(entries, { css, baseUrl, classification, sentences, builderScript: script, deckScript: deckScript() }), out);
 		console.log(`Wrote ${relative(process.cwd(), out)}`);
 		console.log(`  ${entries.length} entries, ${result.files} files, ${megabytes(result.bytes)}`);
 	} catch (error) {

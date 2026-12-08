@@ -17,22 +17,31 @@ export type EntryPage = {
 	sharesTitle?: boolean;
 	/** The site path of the verb's builder page, when it has one. */
 	builder?: string;
+	/** The page loads the deck script, which adds forms of its stressed tables to the learner's current deck. */
+	deck?: boolean;
 };
+
+/** The file of the deck script at the website's root, and the practice app's deck list beside the website. */
+export const DECK_SCRIPT = 'decks.js';
+export const DECK_LIST = '../practice/decks.html';
 
 export function entryPath(key: string): string {
 	return `${key}.html`;
 }
 
-export function entryPage({ key, display, listing, baseUrl, categories = [], sharesTitle = false, builder }: EntryPage): string {
+export function entryPage({ key, display, listing, baseUrl, categories = [], sharesTitle = false, builder, deck = false }: EntryPage): string {
 	const path = entryPath(key);
 	const pos = key.split('/')[0];
 	const link = (text: string, entry: string | undefined) =>
 		entry ? html`<a href="${href(path, entryPath(entry))}">${text}</a>` : html`${text}`;
 
+	const withDeck = deck && display.tables.length > 0;
 	const sections = [
 		translationsSection(display.translations),
 		tablesSection('Formos', 'plain', display.plainTables, display.key),
-		tablesSection('Kirčiuotos formos', 'stressed', display.tables, display.key),
+		withDeck ? html`<div id="deck" class="deck" data-decks="${href(path, DECK_LIST)}" hidden></div>
+` : null,
+		tablesSection('Kirčiuotos formos', 'stressed', display.tables, display.key, { entry: key, base: display.baseForm }),
 		sensesSection(display.senses),
 		examplesSection(display.examples),
 		listSection('Posakiai', display.phrases.map((phrase) => html`${phrase.text}`)),
@@ -68,6 +77,8 @@ export function entryPage({ key, display, listing, baseUrl, categories = [], sha
 		description: describe(display, pos),
 		crumbs: listing,
 		baseUrl,
+		head: withDeck ? html`<script type="module" src="${href(path, DECK_SCRIPT)}"></script>
+` : undefined,
 		main: html`<h1 id="content" tabindex="-1">${display.plain}</h1>
 <p class="stress">Kirčiavimas: ${display.stressedForms.join(', ')}</p>
 <p class="facts">${join(facts, ' · ')}</p>
@@ -88,8 +99,8 @@ function describe(display: Display, pos: string): string {
 	return text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text;
 }
 
-function section(heading: string, body: Html | Html[], headingId?: string): Html {
-	return html`<section>
+function section(heading: string, body: Html | Html[], headingId?: string, attributes?: Html): Html {
+	return html`<section${attributes ?? ''}>
 <h2${headingId ? html` id="${headingId}"` : ''}>${heading}</h2>
 ${body}
 </section>
@@ -143,7 +154,7 @@ function sensesSection(senses: Display['senses']): Html | null {
 
 function tableTitle(table: Table): Html {
 	const title = tableTitleText(table.title);
-	return table.titleText ? html`${title}: ${table.titleText}` : html`${title}`;
+	return table.titleText ? html`${title}<span class="title-word">: ${table.titleText}</span>` : html`${title}`;
 }
 
 function rowHeader(key: string): Html {
@@ -151,9 +162,31 @@ function rowHeader(key: string): Html {
 	return pronoun ? html`${pronoun} <span class="note">${text}</span>` : html`${heading(key)}`;
 }
 
+/** The key of a paradigm cell, the same for an entry's every release: `declension.plural.genitive`. */
+export const cellKey = (table: Table, column: string, row: string) => `${table.title}.${column}.${row}`;
+
+/**
+ * The stressed copy marks its section with the entry and its cells with their keys, which the deck
+ * script reads. The script splits a cell into forms at `, `, as the release joins them.
+ */
+function checkCells(entryKey: string, tables: Table[]): void {
+	const seen = new Set<string>();
+	for (const table of tables)
+		for (const column of table.columns)
+			for (const row of table.rows) {
+				const form = table.cells[column]?.[row];
+				if (!form) continue;
+				const key = cellKey(table, column, row);
+				if (seen.has(key)) throw new Error(`${entryKey}: two tables give the cell key ${key}`);
+				seen.add(key);
+				if (form.split(', ').some((part) => !part.trim() || part.includes(','))) throw new Error(`${entryKey}: the cell ${key} does not split into forms at ", ": ${form}`);
+			}
+}
+
 /** The plain and the stressed copy of one table share a caption, so each region is named by its section heading too. */
-function tablesSection(sectionTitle: string, prefix: string, tables: Table[], entryKey: string): Html | null {
+function tablesSection(sectionTitle: string, prefix: string, tables: Table[], entryKey: string, marks?: { entry: string; base: string }): Html | null {
 	if (!tables.length) return null;
+	if (marks) checkCells(entryKey, tables);
 	const headingId = `forms-${prefix}`;
 	const id = (index: number) => `table-${prefix}-${entryKey.replace(/[^a-z0-9]/gi, '-')}-${index}`;
 	return section(
@@ -167,7 +200,8 @@ function tablesSection(sectionTitle: string, prefix: string, tables: Table[], en
 ${table.rows.map(
 	(row) => html`<tr><th scope="row">${rowHeader(row)}</th>${table.columns.map((column) => {
 		const form = table.cells[column]?.[row];
-		return form ? html`<td>${form}</td>` : html`<td></td>`;
+		if (!form) return html`<td></td>`;
+		return marks ? html`<td data-cell="${cellKey(table, column, row)}">${form}</td>` : html`<td>${form}</td>`;
 	})}</tr>
 `
 )}</tbody>
@@ -175,7 +209,8 @@ ${table.rows.map(
 </div>
 `
 		),
-		headingId
+		headingId,
+		marks ? html` data-entry="${marks.entry}" data-base="${marks.base}"` : undefined
 	);
 }
 
