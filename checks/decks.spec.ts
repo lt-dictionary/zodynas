@@ -31,13 +31,14 @@ async function openWith(page: Page, stored: unknown): Promise<void> {
 
 const stored = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), KEY) as Promise<Stored>;
 const today = (page: Page) => page.evaluate(() => new Date().toISOString().slice(0, 10));
+const bar = (page: Page) => page.locator('.deck-bar');
 const oneDeck = (cards: unknown[]) => ({ version: 1, current: 'a1', decks: [{ id: 'a1', name: 'Gatvė ir kt.', updatedAt: '2026-12-01', cards }] });
 
 test.describe('the deck controls of an entry page', () => {
 	test('the whole word adds the 14 forms of gãtvė to the current deck, from gãtvė to gãtvės', async ({ page }) => {
 		await openWith(page, oneDeck([]));
 		await page.getByRole('button', { name: 'Pridėti į pratybas' }).click();
-		await expect(page.locator('.deck-message')).toHaveText('Pridėta 14 kortelių į kaladę „Gatvė ir kt.“');
+		await expect(bar(page).getByRole('status')).toHaveText('Pridėta 14 kortelių į kaladę „Gatvė ir kt.“');
 		const cards = (await stored(page)).decks[0].cards as unknown as { key: string; forms: string[]; label: string }[];
 		expect(cards).toHaveLength(14);
 		expect(cards[0]).toMatchObject({ key: 'noun/gatve#declension.singular.nominative', forms: ['gãtvė'], label: 'Linksniavimas: Vardininkas, Vienaskaita' });
@@ -95,7 +96,7 @@ test.describe('the deck controls of an entry page', () => {
 	test('a full deck takes no form and says so', async ({ page }) => {
 		await openWith(page, oneDeck(Array.from({ length: 295 }, (_, i) => filler(i))));
 		await page.getByRole('button', { name: 'Pridėti į pratybas' }).click();
-		await expect(page.locator('.deck-message')).toContainText('pilna');
+		await expect(bar(page).getByRole('status')).toContainText('pilna');
 		expect((await stored(page)).decks[0].cards).toHaveLength(295);
 	});
 
@@ -146,4 +147,127 @@ test('where the browser blocks local storage, the entry page shows no deck contr
 	await page.goto(GATVE);
 	await expect(page.locator('table')).toHaveCount(2);
 	await expect(page.locator('#deck')).toBeHidden();
+});
+
+test.describe('the bar after adding', () => {
+	const addAll = (page: Page) => page.getByRole('button', { name: 'Pridėti į pratybas' });
+
+	test('Mokytis leads to the setup of the current deck, by its id', async ({ page, baseURL }) => {
+		await openWith(page, oneDeck([]));
+		await expect(bar(page)).toBeHidden();
+		await addAll(page).click();
+		const study = bar(page).getByRole('link', { name: 'Mokytis' });
+		expect(await study.evaluate((a) => (a as HTMLAnchorElement).href)).toBe(new URL('/practice/decks.html#a1', baseURL).href);
+	});
+
+	test('forms already in the deck are said in the bar, which still links to the deck', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addAll(page).click();
+		await page.reload();
+		await addAll(page).click();
+		await expect(bar(page).getByRole('status')).toHaveText('Visos šios formos jau yra kaladėje „Gatvė ir kt.“');
+		await expect(bar(page).getByRole('link', { name: 'Mokytis' })).toBeVisible();
+	});
+
+	test('Uždaryti hides the bar, and the next add shows it again with the new outcome', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addAll(page).click();
+		await bar(page).getByRole('button', { name: 'Uždaryti' }).click();
+		await expect(bar(page)).toBeHidden();
+		await expect(addAll(page)).toBeFocused();
+		await addAll(page).click();
+		await expect(bar(page).getByRole('status')).toHaveText('Visos šios formos jau yra kaladėje „Gatvė ir kt.“');
+	});
+
+	test('Escape in the bar hides it', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addAll(page).click();
+		await bar(page).getByRole('link', { name: 'Mokytis' }).focus();
+		await page.keyboard.press('Escape');
+		await expect(bar(page)).toBeHidden();
+		await expect(addAll(page)).toBeFocused();
+	});
+
+	test('a failed save is said above the tables, with no bar', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.evaluate((key) => {
+			const setItem = Storage.prototype.setItem;
+			Storage.prototype.setItem = function (name: string, value: string) {
+				if (name === key) throw new DOMException('full', 'QuotaExceededError');
+				return setItem.call(this, name, value);
+			};
+		}, KEY);
+		await addAll(page).click();
+		await expect(page.locator('.deck-message')).toHaveText('Kaladės išsaugoti nepavyko.');
+		await expect(bar(page)).toBeHidden();
+	});
+
+	test('another entry page shows no bar, and its deck line names the deck', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addAll(page).click();
+		await expect(bar(page)).toBeVisible();
+		await page.goto('adjective/aiskus.html');
+		await expect(page.locator('.deck-line')).toHaveText('Kaladė „Gatvė ir kt.“: 14 kortelių');
+		await expect(bar(page)).toBeHidden();
+	});
+
+	test('going back to the page through the history shows no bar', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addAll(page).click();
+		await page.goto('adjective/aiskus.html');
+		await page.goBack();
+		await expect(page.locator('.deck-line')).toHaveText('Kaladė „Gatvė ir kt.“: 14 kortelių');
+		await expect(bar(page)).toBeHidden();
+	});
+
+	test('deleting the deck in another tab hides the bar', async ({ page, context }) => {
+		await openWith(page, oneDeck([]));
+		await addAll(page).click();
+		await expect(bar(page)).toBeVisible();
+		const other = await context.newPage();
+		await other.goto(GATVE);
+		await other.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, current: null, decks: [] })), KEY);
+		await expect(bar(page)).toBeHidden();
+		await other.close();
+	});
+
+	test('at 360 × 640 px the last line of the page is visible above the bar', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await openWith(page, oneDeck([]));
+		await addAll(page).click();
+		await expect(bar(page).getByRole('status')).not.toBeEmpty();
+		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+		const last = await page.locator('.site-footer').evaluate((footer) => footer.getBoundingClientRect().bottom);
+		const barTop = await bar(page).evaluate((element) => element.getBoundingClientRect().top);
+		expect(last).toBeLessThanOrEqual(barTop);
+	});
+
+	test('by keyboard the focus stays on the button, and Tab reaches Mokytis and Uždaryti in full view', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await openWith(page, oneDeck([]));
+		await addAll(page).focus();
+		await page.keyboard.press('Enter');
+		await expect(bar(page).getByRole('status')).toHaveText('Pridėta 14 kortelių į kaladę „Gatvė ir kt.“');
+		await expect(addAll(page)).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'Pasirinkti formas' })).toBeFocused();
+		for (const target of [bar(page).getByRole('link', { name: 'Mokytis' }), bar(page).getByRole('button', { name: 'Uždaryti' })]) {
+			await page.keyboard.press('Tab');
+			await expect(target).toBeFocused();
+			const box = (await target.boundingBox())!;
+			expect(box.y).toBeGreaterThanOrEqual(0);
+			expect(box.y + box.height).toBeLessThanOrEqual(640);
+		}
+	});
+
+	for (const scheme of ['light', 'dark'] as const) {
+		test(`the bar has no WCAG 2.2 AA violations axe can find in the ${scheme} scheme`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme: scheme });
+			await openWith(page, oneDeck([]));
+			await addAll(page).click();
+			await expect(bar(page).getByRole('status')).not.toBeEmpty();
+			const violations = (await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+			expect(violations).toEqual([]);
+		});
+	}
 });

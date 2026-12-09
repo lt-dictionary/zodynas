@@ -8,7 +8,9 @@ export const DECK_LABELS = {
 	newer: 'Kaladės išsaugotos naujesne pratybų versija. Atnaujinkite puslapį.',
 	unreadable: 'Kaladžių šioje naršyklėje perskaityti nepavyko.',
 	saveFailed: 'Kaladės išsaugoti nepavyko.',
-	noneSelected: 'Pasirinkite bent vieną formą.'
+	noneSelected: 'Pasirinkite bent vieną formą.',
+	study: 'Mokytis',
+	close: 'Uždaryti'
 };
 
 /** `kortelė`, `kortelės` or `kortelių`, as Lithuanian counts them: 1 kortelė, 2 kortelės, 10 kortelių, 21 kortelė. */

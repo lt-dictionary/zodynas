@@ -79,6 +79,11 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 	const cancel = element('button', { type: 'button' }, L.cancel);
 	const picking = element('p', { class: 'deck-actions', hidden: '' }, addPicked, ' ', cancel);
 	const message = element('p', { class: 'deck-message', role: 'status', 'aria-live': 'polite' });
+	const barText = element('p', { class: 'deck-bar-text', role: 'status', 'aria-live': 'polite' });
+	const study = element('a', { class: 'deck-bar-study' }, L.study);
+	const close = element('button', { type: 'button' }, L.close);
+	const bar = element('div', { class: 'deck-bar', hidden: '' }, barText, element('p', { class: 'deck-bar-actions' }, study, ' ', close));
+	let barDeck: string | null = null;
 	const boxes: { cell: Cell; box: HTMLInputElement }[] = [];
 
 	const read = (): Decks | 'newer' | 'unreadable' => {
@@ -102,17 +107,48 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 		else line.textContent = L.noDeck;
 	}
 
+	/** The bar's height, so that the page leaves room for it below its content and below a focused element. */
+	function measureBar(): void {
+		document.documentElement.style.setProperty('--deck-bar-height', `${bar.offsetHeight}px`);
+	}
+
+	function showBar(deckId: string, text: string): void {
+		barDeck = deckId;
+		study.setAttribute('href', `${deckList}#${deckId}`);
+		message.textContent = '';
+		bar.hidden = false;
+		document.documentElement.classList.add('deck-bar-open');
+		// A screen reader may miss text written into a live region in the same moment it is shown.
+		barText.textContent = '';
+		window.setTimeout(() => {
+			barText.textContent = text;
+			measureBar();
+		}, 50);
+		measureBar();
+	}
+
+	function hideBar(): void {
+		if (bar.hidden) return;
+		const hadFocus = bar.contains(document.activeElement);
+		bar.hidden = true;
+		barDeck = null;
+		barText.textContent = '';
+		document.documentElement.classList.remove('deck-bar-open');
+		if (hadFocus) addAll.focus();
+	}
+
 	function add(forms: NewCard[]): void {
 		const state = read();
 		if (typeof state === 'string') return showLine();
 		const result = addCards(state, forms, today(), randomId);
-		if (result.full) message.textContent = full(result.deck.name, CARD_LIMIT);
-		else if (!result.added) message.textContent = allHeld(result.deck.name);
+		if (result.full) showBar(result.deck.id, full(result.deck.name, CARD_LIMIT));
+		else if (!result.added) showBar(result.deck.id, allHeld(result.deck.name));
 		else {
 			try {
 				storage.setItem(STORAGE_KEY, JSON.stringify(result.state));
-				message.textContent = added(result.added, result.deck.name);
+				showBar(result.deck.id, added(result.added, result.deck.name));
 			} catch {
+				hideBar();
 				message.textContent = L.saveFailed;
 			}
 		}
@@ -163,15 +199,29 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 		add(forms);
 		select.focus();
 	});
-	window.addEventListener('storage', (event) => {
-		if (event.key === STORAGE_KEY || event.key === null) showLine();
+	close.addEventListener('click', hideBar);
+	bar.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape') hideBar();
 	});
-	window.addEventListener('pageshow', showLine);
+	window.addEventListener('resize', () => {
+		if (!bar.hidden) measureBar();
+	});
+	window.addEventListener('storage', (event) => {
+		if (event.key !== STORAGE_KEY && event.key !== null) return;
+		const state = read();
+		if (barDeck && (typeof state === 'string' || !state.decks.some((deck) => deck.id === barDeck))) hideBar();
+		showLine();
+	});
+	window.addEventListener('pageshow', (event) => {
+		if (event.persisted) hideBar();
+		showLine();
+	});
 
 	mount.appendChild(line);
 	mount.appendChild(actions);
 	mount.appendChild(picking);
 	mount.appendChild(message);
+	mount.appendChild(bar);
 	showLine();
 	mount.hidden = false;
 }
