@@ -32,9 +32,9 @@ const entry = (fields: Partial<ReleaseEntry>) =>
 const declension = (cells: Record<string, Record<string, string>>) => ({ title: 'declension', titleText: null, rows: ['nominative'], columns: ['singular'], cells });
 
 describe('marks the deck script reads', () => {
-	test('the section Kirčiuotos formos names the entry and its base form, and each filled cell its key', () => {
+	test('the section Kirčiuotos formos names the entry, its base form and a noun’s gender, and each filled cell its key', () => {
 		const page = pageOf('noun/gatve.html');
-		expect(page).toContain('<section data-entry="noun/gatve" data-base="gãtvė">\n<h2 id="forms-stressed">');
+		expect(page).toContain('<section data-entry="noun/gatve" data-base="gãtvė" data-gender="feminine">\n<h2 id="forms-stressed">');
 		const cells = [...stressedOf(page).matchAll(/<td data-cell="([^"]+)">([^<]+)<\/td>/g)].map((m) => [m[1], m[2]]);
 		expect(cells).toHaveLength(14);
 		expect(cells).toContainEqual(['declension.plural.genitive', 'gãtvių']);

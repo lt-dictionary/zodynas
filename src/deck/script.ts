@@ -4,6 +4,7 @@
  * from disk the practice app is not beside the page, so the controls stay out.
  */
 import { added, allHeld, DECK_LABELS as L, deckLine, full } from './labels';
+import { findWord, PHRASE_PRONOUNS, phraseCards, searchKey, type WordCells } from './phrase';
 import { addCards, CARD_LIMIT, currentDeck, type Decks, type NewCard, parseDecks, STORAGE_KEY } from './store';
 
 type Cell = { td: HTMLTableCellElement; form: NewCard; text: string };
@@ -52,6 +53,7 @@ function headerText(node: Element | null | undefined): string {
 function cellsOf(section: HTMLElement): Cell[] {
 	const entry = section.dataset.entry!;
 	const baseForm = section.dataset.base!;
+	const gender = section.dataset.gender;
 	const cells: Cell[] = [];
 	const tds = section.querySelectorAll<HTMLTableCellElement>('td[data-cell]');
 	for (let i = 0; i < tds.length; i++) {
@@ -61,9 +63,36 @@ function cellsOf(section: HTMLElement): Cell[] {
 		const column = table.tHead ? table.tHead.rows[0].cells[td.cellIndex] : null;
 		const label = `${headerText(table.caption)}: ${headerText(row.querySelector('th'))}, ${headerText(column)}`;
 		const text = (td.textContent || '').trim();
-		cells.push({ td, text, form: { entry, cell: td.dataset.cell!, baseForm, label, forms: text.split(', ') } });
+		const form: NewCard = { entry, cell: td.dataset.cell!, baseForm, label, forms: text.split(', ') };
+		if (gender === 'masculine' || gender === 'feminine') form.gender = gender;
+		cells.push({ td, text, form });
 	}
 	return cells;
+}
+
+type IndexEntry = { f: string; p: string; u: string; k: string[] };
+
+/** The website's root, from the address the page loaded this script from. */
+function siteRoot(): string {
+	const script = document.querySelector<HTMLScriptElement>('script[src$="decks.js"]');
+	return new URL('.', script ? script.src : location.href).href;
+}
+
+async function fetchOk(url: string): Promise<Response> {
+	const response = await fetch(url);
+	if (!response.ok) throw new Error(`${url}: ${response.status}`);
+	return response;
+}
+
+/** The cells of another entry's stressed tables, read from its page as this page's are. */
+async function wordCells(url: string): Promise<WordCells> {
+	const doc = new DOMParser().parseFromString(await (await fetchOk(url)).text(), 'text/html');
+	const found = doc.querySelector<HTMLElement>('section[data-entry]');
+	if (!found) throw new Error(`${url}: no stressed tables`);
+	const cells: Record<string, string[]> = {};
+	const tds = found.querySelectorAll<HTMLTableCellElement>('td[data-cell]');
+	for (let i = 0; i < tds.length; i++) cells[tds[i].dataset.cell!] = (tds[i].textContent || '').trim().split(', ');
+	return { entry: found.dataset.entry!, cells };
 }
 
 function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void {
@@ -97,7 +126,7 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 	function showLine(): void {
 		const state = read();
 		line.textContent = '';
-		actions.hidden = typeof state === 'string' || !picking.hidden;
+		actions.hidden = typeof state === 'string' || !picking.hidden || !phraseForm.hidden;
 		if (typeof state === 'string') {
 			line.textContent = state === 'newer' ? L.newer : L.unreadable;
 			return;
@@ -183,6 +212,111 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 		(first ? first.box : cancel).focus();
 	}
 
+	const gender = section.dataset.gender;
+	const phraseOpen = element('button', { type: 'button' }, L.phrase);
+	const pronouns = [{ entry: '', text: L.noPronoun }, ...PHRASE_PRONOUNS].map((pronoun, i) => {
+		const input = element('input', { type: 'radio', name: 'deck-phrase-pronoun', value: pronoun.entry });
+		input.checked = i === 0;
+		return input;
+	});
+	const pronounChoice = element('fieldset', { class: 'deck-phrase-pronoun' }, element('legend', {}, L.pronoun));
+	pronouns.forEach((input, i) => pronounChoice.append(element('label', {}, input, ' ', i ? PHRASE_PRONOUNS[i - 1].text : L.noPronoun), ' '));
+	const wordInput = element('input', { id: 'deck-phrase-word', type: 'text', list: 'deck-phrase-words', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'deck-phrase-message' });
+	const suggestions = element('datalist', { id: 'deck-phrase-words' });
+	const phraseMessage = element('p', { id: 'deck-phrase-message', class: 'deck-phrase-message', role: 'status', 'aria-live': 'polite' });
+	const addPhrases = element('button', { type: 'button' }, L.addPhrases);
+	const cancelPhrase = element('button', { type: 'button' }, L.cancel);
+	const phraseForm = element(
+		'div',
+		{ class: 'deck-phrase', role: 'group', 'aria-label': L.phrase, hidden: '' },
+		pronounChoice,
+		element('p', { class: 'deck-phrase-word' }, element('label', { for: 'deck-phrase-word' }, L.word), ' ', wordInput, suggestions),
+		phraseMessage,
+		element('p', { class: 'deck-actions' }, addPhrases, ' ', cancelPhrase)
+	);
+	const root = siteRoot();
+	let index: Promise<IndexEntry[]> | null = null;
+	let adding = false;
+
+	/** The search index, loaded once; a failed load is tried again the next time. */
+	function loadIndex(): Promise<IndexEntry[]> {
+		if (!index)
+			index = fetchOk(`${root}paieska.json`)
+				.then((response) => response.json())
+				.then((data: { entries: IndexEntry[] }) => data.entries)
+				.catch((error) => {
+					index = null;
+					throw error;
+				});
+		return index;
+	}
+
+	function openPhrase(): void {
+		message.textContent = '';
+		phraseMessage.textContent = '';
+		phraseForm.hidden = false;
+		actions.hidden = true;
+		(pronouns.filter((input) => input.checked)[0] || pronouns[0]).focus();
+		if (!suggestions.childNodes.length)
+			loadIndex()
+				.then((entries) => {
+					for (const entry of entries) if (entry.p === 'adjective' || entry.p === 'participle') suggestions.appendChild(element('option', { value: entry.f }));
+				})
+				.catch(() => undefined);
+	}
+
+	function closePhrase(): void {
+		phraseForm.hidden = true;
+		showLine();
+		phraseOpen.focus();
+	}
+
+	async function addPhraseCards(): Promise<void> {
+		if (adding) return;
+		message.textContent = '';
+		phraseMessage.textContent = '';
+		const checked = pronouns.filter((input) => input.checked)[0];
+		const pronoun = PHRASE_PRONOUNS.filter((p) => checked && p.entry === checked.value)[0];
+		const typed = wordInput.value;
+		if (!pronoun && !searchKey(typed)) {
+			phraseMessage.textContent = L.phraseNothing;
+			wordInput.focus();
+			return;
+		}
+		adding = true;
+		try {
+			const word = searchKey(typed) ? findWord(await loadIndex(), typed) : undefined;
+			if (searchKey(typed) && !word) {
+				phraseMessage.textContent = L.phraseUnknown;
+				wordInput.focus();
+				return;
+			}
+			const pages = [pronoun && pronoun.page, word && word.u].filter((page): page is string => !!page);
+			const words = await Promise.all(pages.map((page) => wordCells(root + page)));
+			const noun = { entry: section.dataset.entry!, baseForm: section.dataset.base!, gender: gender as 'masculine' | 'feminine', cells: cells.map(({ form }) => ({ cell: form.cell, label: form.label, forms: form.forms })) };
+			const cards = phraseCards(noun, words);
+			if (!cards.length) {
+				phraseMessage.textContent = L.phraseNoForms;
+				wordInput.focus();
+				return;
+			}
+			closePhrase();
+			add(cards);
+		} catch {
+			message.textContent = L.phraseLoadFailed;
+		} finally {
+			adding = false;
+		}
+	}
+
+	if (section.dataset.entry!.indexOf('noun/') === 0 && (gender === 'masculine' || gender === 'feminine')) actions.append(' ', phraseOpen);
+	phraseOpen.addEventListener('click', openPhrase);
+	cancelPhrase.addEventListener('click', closePhrase);
+	addPhrases.addEventListener('click', () => void addPhraseCards());
+	wordInput.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter') void addPhraseCards();
+	});
+
 	addAll.addEventListener('click', () => add(cells.map((cell) => cell.form)));
 	select.addEventListener('click', startPicking);
 	cancel.addEventListener('click', () => {
@@ -220,6 +354,7 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 	mount.appendChild(line);
 	mount.appendChild(actions);
 	mount.appendChild(picking);
+	mount.appendChild(phraseForm);
 	mount.appendChild(message);
 	mount.appendChild(bar);
 	showLine();

@@ -10,7 +10,16 @@ export const DECK_LABELS = {
 	saveFailed: 'Kaladės išsaugoti nepavyko.',
 	noneSelected: 'Pasirinkite bent vieną formą.',
 	study: 'Mokytis',
-	close: 'Uždaryti'
+	close: 'Uždaryti',
+	phrase: 'Pridėti junginį',
+	pronoun: 'Įvardis',
+	noPronoun: 'Be įvardžio',
+	word: 'Būdvardis arba dalyvis',
+	addPhrases: 'Pridėti junginius',
+	phraseNothing: 'Pasirinkite įvardį arba įrašykite būdvardį ar dalyvį.',
+	phraseUnknown: 'Tokio būdvardžio ar dalyvio žodyne nėra.',
+	phraseNoForms: 'Šiems žodžiams tinkamų formų nėra.',
+	phraseLoadFailed: 'Žodžių įkelti nepavyko.'
 };
 
 /** `kortelė`, `kortelės` or `kortelių`, as Lithuanian counts them: 1 kortelė, 2 kortelės, 10 kortelių, 21 kortelė. */

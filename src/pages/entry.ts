@@ -41,7 +41,7 @@ export function entryPage({ key, display, listing, baseUrl, categories = [], sha
 		tablesSection('Formos', 'plain', display.plainTables, display.key),
 		withDeck ? html`<div id="deck" class="deck" data-decks="${href(path, DECK_LIST)}" hidden></div>
 ` : null,
-		tablesSection('Kirčiuotos formos', 'stressed', display.tables, display.key, { entry: key, base: display.baseForm }),
+		tablesSection('Kirčiuotos formos', 'stressed', display.tables, display.key, { entry: key, base: display.baseForm, gender: pos === 'noun' ? nounGender(display) : undefined }),
 		sensesSection(display.senses),
 		examplesSection(display.examples),
 		listSection('Posakiai', display.phrases.map((phrase) => html`${phrase.text}`)),
@@ -184,7 +184,12 @@ function checkCells(entryKey: string, tables: Table[]): void {
 }
 
 /** The plain and the stressed copy of one table share a caption, so each region is named by its section heading too. */
-function tablesSection(sectionTitle: string, prefix: string, tables: Table[], entryKey: string, marks?: { entry: string; base: string }): Html | null {
+/** The noun's gender, which the deck script keeps on its cards so that a study card's numeral agrees. */
+function nounGender(display: Display): string | undefined {
+	return display.facts.find((fact) => fact.key === 'masculine' || fact.key === 'feminine')?.key;
+}
+
+function tablesSection(sectionTitle: string, prefix: string, tables: Table[], entryKey: string, marks?: { entry: string; base: string; gender?: string }): Html | null {
 	if (!tables.length) return null;
 	if (marks) checkCells(entryKey, tables);
 	const headingId = `forms-${prefix}`;
@@ -210,7 +215,7 @@ ${table.rows.map(
 `
 		),
 		headingId,
-		marks ? html` data-entry="${marks.entry}" data-base="${marks.base}"` : undefined
+		marks ? html` data-entry="${marks.entry}" data-base="${marks.base}"${marks.gender ? html` data-gender="${marks.gender}"` : ''}` : undefined
 	);
 }
 

@@ -45,6 +45,13 @@ test.describe('the deck controls of an entry page', () => {
 		expect(cards[13]).toMatchObject({ key: 'noun/gatve#declension.plural.vocative', forms: ['gãtvės'] });
 	});
 
+	test('a card added from the page of gãtvė keeps the noun’s gender', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pridėti į pratybas' }).click();
+		const cards = (await stored(page)).decks[0].cards as unknown as { key: string; gender?: string }[];
+		expect(cards.find((card) => card.key === 'noun/gatve#declension.plural.genitive')?.gender).toBe('feminine');
+	});
+
 	test('the first add ever creates the deck Kaladė with today’s date and makes it current', async ({ page }) => {
 		await openWith(page, null);
 		await expect(page.locator('.deck-line')).toHaveText('Kaladžių dar nėra: pirmas pridėjimas sukurs kaladę.');
@@ -251,6 +258,8 @@ test.describe('the bar after adding', () => {
 		await expect(addAll(page)).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Pasirinkti formas' })).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'Pridėti junginį' })).toBeFocused();
 		for (const target of [bar(page).getByRole('link', { name: 'Mokytis' }), bar(page).getByRole('button', { name: 'Uždaryti' })]) {
 			await page.keyboard.press('Tab');
 			await expect(target).toBeFocused();
@@ -266,6 +275,115 @@ test.describe('the bar after adding', () => {
 			await openWith(page, oneDeck([]));
 			await addAll(page).click();
 			await expect(bar(page).getByRole('status')).not.toBeEmpty();
+			const violations = (await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+			expect(violations).toEqual([]);
+		});
+	}
+});
+
+test.describe('phrase cards on a noun page', () => {
+	type PhraseCard = { key: string; cell: string; baseForm: string; forms: string[]; gender?: string; parts?: { entry: string; forms: string[] }[] };
+	const phraseCardsOf = async (page: Page) => (await stored(page)).decks[0].cards as unknown as PhraseCard[];
+	const form = (page: Page) => page.getByRole('group', { name: 'Pridėti junginį' });
+
+	async function addPhrase(page: Page, pronoun: string, word: string): Promise<void> {
+		await page.getByRole('button', { name: 'Pridėti junginį' }).click();
+		await form(page).getByRole('radio', { name: pronoun }).check();
+		await form(page).getByRole('combobox', { name: 'Būdvardis arba dalyvis' }).fill(word);
+		await form(page).getByRole('button', { name: 'Pridėti junginius' }).click();
+	}
+
+	test('tàs and naujas give 12 phrase cards, one for each case but the vocative in both numbers', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addPhrase(page, 'tàs', 'naujas');
+		await expect(bar(page).getByRole('status')).toHaveText('Pridėta 12 kortelių į kaladę „Gatvė ir kt.“');
+		const cards = await phraseCardsOf(page);
+		expect(cards).toHaveLength(12);
+		expect(cards.some((card) => card.cell.endsWith('vocative'))).toBe(false);
+		expect(cards.find((card) => card.cell === 'declension.plural.genitive')).toMatchObject({
+			key: 'noun/gatve#declension.plural.genitive+pronoun/tas+adjective/naujas',
+			baseForm: 'tà naujà gãtvė',
+			forms: ['tų̃ naujų̃ gãtvių'],
+			gender: 'feminine',
+			parts: [
+				{ entry: 'pronoun/tas', forms: ['tų̃'] },
+				{ entry: 'adjective/naujas', forms: ['naujų̃'] },
+				{ entry: 'noun/gatve', forms: ['gãtvių'] }
+			]
+		});
+		await expect(form(page)).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Pridėti junginį' })).toBeFocused();
+	});
+
+	test('an adjective alone gives 14 phrase cards, the vocative among them', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addPhrase(page, 'Be įvardžio', 'naujas');
+		await expect(bar(page).getByRole('status')).toHaveText('Pridėta 14 kortelių į kaladę „Gatvė ir kt.“');
+		const cards = await phraseCardsOf(page);
+		expect(cards).toHaveLength(14);
+		expect(cards.find((card) => card.cell === 'declension.singular.vocative')?.forms).toEqual(['naujà gãtve']);
+	});
+
+	test('the field suggests the adjectives and participles of the website', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pridėti junginį' }).click();
+		await expect(page.locator('#deck-phrase-words option[value="naũjas"]')).toHaveCount(1);
+		await expect(page.locator('#deck-phrase-words option[value="nãmas"]')).toHaveCount(0);
+	});
+
+	test('nothing chosen is said next to the field, and nothing is added', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addPhrase(page, 'Be įvardžio', '');
+		await expect(form(page).getByRole('status')).toHaveText('Pasirinkite įvardį arba įrašykite būdvardį ar dalyvį.');
+		await expect(form(page).getByRole('combobox', { name: 'Būdvardis arba dalyvis' })).toBeFocused();
+		expect(await phraseCardsOf(page)).toHaveLength(0);
+	});
+
+	test('a word that is no adjective or participle of the website is said to be unknown', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await addPhrase(page, 'tàs', 'naujs');
+		await expect(form(page).getByRole('status')).toHaveText('Tokio būdvardžio ar dalyvio žodyne nėra.');
+		expect(await phraseCardsOf(page)).toHaveLength(0);
+	});
+
+	test('words that cannot be loaded are said above the tables, and nothing is added', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.route('**/pronoun/tas.html', (route) => route.abort());
+		await addPhrase(page, 'tàs', '');
+		await expect(page.locator('.deck > .deck-message')).toHaveText('Žodžių įkelti nepavyko.');
+		expect(await phraseCardsOf(page)).toHaveLength(0);
+	});
+
+	test('a verb page has no phrase button', async ({ page }) => {
+		await page.goto('verb/vaziuoti.html');
+		await expect(page.getByRole('button', { name: 'Pridėti į pratybas' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Pridėti junginį' })).toHaveCount(0);
+	});
+
+	test('by keyboard the focus goes to the pronoun choice, and Tab reaches every control of the form', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pridėti junginį' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(form(page).getByRole('radio', { name: 'Be įvardžio' })).toBeFocused();
+		for (const target of [
+			form(page).getByRole('combobox', { name: 'Būdvardis arba dalyvis' }),
+			form(page).getByRole('button', { name: 'Pridėti junginius' }),
+			form(page).getByRole('button', { name: 'Atšaukti' })
+		]) {
+			await page.keyboard.press('Tab');
+			await expect(target).toBeFocused();
+		}
+		await page.keyboard.press('Enter');
+		await expect(form(page)).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Pridėti junginį' })).toBeFocused();
+	});
+
+	for (const scheme of ['light', 'dark'] as const) {
+		test(`the open form has no WCAG 2.2 AA violations axe can find in the ${scheme} scheme`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme: scheme });
+			await openWith(page, oneDeck([]));
+			await addPhrase(page, 'Be įvardžio', '');
+			await expect(form(page).getByRole('status')).not.toBeEmpty();
 			const violations = (await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 			expect(violations).toEqual([]);
 		});
