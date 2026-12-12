@@ -1,6 +1,7 @@
-/** The pages the browser checks open: the index, letter pages, one entry per part of speech of the release, a scheme and a category page, and a builder page. */
+/** The pages the browser checks open: the index, the case page, letter pages, one entry per part of speech of the release, a scheme and a category page, and a builder page. */
 export const CHECKED_PAGES = [
 	'index.html',
+	'cases.html',
 	'letters/p.html',
 	'letters/%C5%A1.html',
 	'adjective/aiskus.html',

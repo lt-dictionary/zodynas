@@ -35,14 +35,14 @@ describe('marks the deck script reads', () => {
 	test('the section Kirčiuotos formos names the entry, its base form and a noun’s gender, and each filled cell its key', () => {
 		const page = pageOf('noun/gatve.html');
 		expect(page).toContain('<section data-entry="noun/gatve" data-base="gãtvė" data-gender="feminine">\n<h2 id="forms-stressed">');
-		const cells = [...stressedOf(page).matchAll(/<td data-cell="([^"]+)">([^<]+)<\/td>/g)].map((m) => [m[1], m[2]]);
+		const cells = [...stressedOf(page).matchAll(/<td data-cell="([^"]+)"[^>]*>([^<]+)<\/td>/g)].map((m) => [m[1], m[2]]);
 		expect(cells).toHaveLength(14);
 		expect(cells).toContainEqual(['declension.plural.genitive', 'gãtvių']);
 		expect(cells[0]).toEqual(['declension.singular.nominative', 'gãtvė']);
 	});
 
 	test('a cell with two stressed forms keeps them as the release joins them', () => {
-		expect(stressedOf(pageOf('noun/abatija.html'))).toContain('<td data-cell="declension.singular.nominative">abatijà, abãtija</td>');
+		expect(stressedOf(pageOf('noun/abatija.html'))).toContain('<td data-cell="declension.singular.nominative" class="feminine">abatijà, abãtija</td>');
 	});
 
 	test('the plain tables carry no cell keys', () => {
@@ -52,7 +52,7 @@ describe('marks the deck script reads', () => {
 
 	test('a gendered table keys its cells by gender and number, and a comparative keeps its word out of the title text', () => {
 		const page = pageOf('adjective/aiskus.html');
-		expect(stressedOf(page)).toContain('<td data-cell="declension.masculine.singular.nominative">aiškùs</td>');
+		expect(stressedOf(page)).toContain('<td data-cell="declension.masculine.singular.nominative" class="masculine">aiškùs</td>');
 		expect(page).toContain('Aukštesnysis laipsnis<span class="title-word">: aiškèsnis</span>');
 	});
 

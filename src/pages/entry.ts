@@ -1,6 +1,7 @@
-import type { Display, Example, FrameSlot, FrameUse, Linked, Related, Table, Translations } from '../data';
+import type { CaseName, Display, Example, FrameSlot, FrameUse, Linked, Related, Table, Translations } from '../data';
 
-import { BUILDER_LABELS, caseQuestion, heading, label, languageName, partOfSpeech, roleLabel, tableTitleText } from '../labels';
+import { CASES_PAGE, CASES_SCRIPT, type CaseNote, isCase } from '../case-links';
+import { abbreviated, BUILDER_LABELS, caseQuestion, label, languageName, partOfSpeech, roleLabel, tableTitleText } from '../labels';
 import { type Crumb, href, html, Html, join, page } from '../html';
 
 /** One scheme's published categories the entry belongs to, as links. */
@@ -19,7 +20,15 @@ export type EntryPage = {
 	builder?: string;
 	/** The page loads the deck script, which adds forms of its stressed tables to the learner's current deck. */
 	deck?: boolean;
+	/**
+	 * Given, case names link to the case page, and the notes of the linked cases that have one go into
+	 * the page for the tooltip script; left out, case names are plain text.
+	 */
+	caseNotes?: Map<CaseName, CaseNote>;
 };
+
+/** A case name as a link to its row of the case page, or as it is when the site has no case page. */
+type CaseLink = (key: string, text: Html | string) => Html;
 
 /** The file of the deck script at the website's root, and the practice app's deck list beside the website. */
 export const DECK_SCRIPT = 'decks.js';
@@ -29,19 +38,25 @@ export function entryPath(key: string): string {
 	return `${key}.html`;
 }
 
-export function entryPage({ key, display, listing, baseUrl, categories = [], sharesTitle = false, builder, deck = false }: EntryPage): string {
+export function entryPage({ key, display, listing, baseUrl, categories = [], sharesTitle = false, builder, deck = false, caseNotes }: EntryPage): string {
 	const path = entryPath(key);
 	const pos = key.split('/')[0];
+	const linked = new Set<CaseName>();
+	const caseLink: CaseLink = (key, text) => {
+		if (!caseNotes || !isCase(key)) return html`${text}`;
+		linked.add(key);
+		return html`<a href="${href(path, CASES_PAGE)}#${key}" data-case="${key}">${text}</a>`;
+	};
 	const link = (text: string, entry: string | undefined) =>
 		entry ? html`<a href="${href(path, entryPath(entry))}">${text}</a>` : html`${text}`;
 
 	const withDeck = deck && display.tables.length > 0;
 	const sections = [
 		translationsSection(display.translations),
-		tablesSection('Formos', 'plain', display.plainTables, display.key),
+		tablesSection('Formos', 'plain', display.plainTables, display.key, caseLink, pos === 'noun' ? nounGender(display) : undefined),
 		withDeck ? html`<div id="deck" class="deck" data-decks="${href(path, DECK_LIST)}" hidden></div>
 ` : null,
-		tablesSection('Kirčiuotos formos', 'stressed', display.tables, display.key, { entry: key, base: display.baseForm, gender: pos === 'noun' ? nounGender(display) : undefined }),
+		tablesSection('Kirčiuotos formos', 'stressed', display.tables, display.key, caseLink, pos === 'noun' ? nounGender(display) : undefined, { entry: key, base: display.baseForm, gender: pos === 'noun' ? nounGender(display) : undefined }),
 		sensesSection(display.senses),
 		examplesSection(display.examples),
 		listSection('Posakiai', display.phrases.map((phrase) => html`${phrase.text}`)),
@@ -66,9 +81,20 @@ export function entryPage({ key, display, listing, baseUrl, categories = [], sha
 			fact.key === 'derivedFrom'
 				? html`${label(fact.key).text} ${link(fact.text ?? '', fact.entry)}`
 				: fact.cases
-					? html`${label(fact.key).text} ${join(fact.cases.map(governedCase), ', ')}`
+					? html`${label(fact.key).text} ${join(fact.cases.map((c) => governedCase(c, caseLink)), ', ')}`
 					: html`${label(fact.key).text}`
 		)
+	];
+
+	const notes = [...linked].flatMap((c) => {
+		const note = caseNotes?.get(c);
+		return note ? [{ key: c, ...note }] : [];
+	});
+	const scripts = [
+		withDeck ? html`<script type="module" src="${href(path, DECK_SCRIPT)}"></script>
+` : '',
+		notes.length ? html`<script type="module" src="${href(path, CASES_SCRIPT)}"></script>
+` : ''
 	];
 
 	return page({
@@ -77,8 +103,7 @@ export function entryPage({ key, display, listing, baseUrl, categories = [], sha
 		description: describe(display, pos),
 		crumbs: listing,
 		baseUrl,
-		head: withDeck ? html`<script type="module" src="${href(path, DECK_SCRIPT)}"></script>
-` : undefined,
+		head: withDeck || notes.length ? html`${scripts}` : undefined,
 		main: html`<h1 id="content" tabindex="-1">${display.plain}</h1>
 <p class="stress">Kirčiavimas: ${display.stressedForms.join(', ')}</p>
 <p class="facts">${join(facts, ' · ')}</p>
@@ -89,8 +114,19 @@ ${categories.map(
 			', '
 		)}</p>
 `
-)}${sections}`
+)}${sections}${notes.length ? caseNotesTemplate(notes) : ''}`
 	});
+}
+
+/**
+ * The tooltip script reads the notes of the page's case links from here, once per page rather than
+ * once per link: a noun page links about 28 case names.
+ */
+function caseNotesTemplate(notes: (CaseNote & { key: CaseName })[]): Html {
+	return html`<template id="case-notes">${notes.map(
+		(note) => html`<div data-case="${note.key}"><strong>${note.name}</strong>${note.questions ? html` <span class="questions">${note.questions}</span>` : ''}<p>${note.description}</p></div>`
+	)}</template>
+`;
 }
 
 function describe(display: Display, pos: string): string {
@@ -134,8 +170,8 @@ function exampleList(examples: Example[]): Html {
 }
 
 /** A governed case by its name and its question: kilmininkas (ko?). */
-function governedCase(key: string): Html {
-	return html`${label(key).text} (${caseQuestion(key)})`;
+function governedCase(key: string, caseLink: CaseLink = (_, text) => html`${text}`): Html {
+	return html`${caseLink(key, label(key).text)} (${caseQuestion(key)})`;
 }
 
 function sensesSection(senses: Display['senses']): Html | null {
@@ -157,9 +193,27 @@ function tableTitle(table: Table): Html {
 	return table.titleText ? html`${title}<span class="title-word">: ${table.titleText}</span>` : html`${title}`;
 }
 
-function rowHeader(key: string): Html {
+/** A row's header: a person's pronoun and its note, a case's short name with the full name as its title, or the label. */
+function rowHeader(key: string, caseLink: CaseLink): Html {
 	const { text, pronoun } = label(key);
-	return pronoun ? html`${pronoun} <span class="note">${text}</span>` : html`${heading(key)}`;
+	if (pronoun) return html`${pronoun} <span class="note">${text}</span>`;
+	return caseLink(key, abbreviated(key));
+}
+
+/**
+ * The gender of a table's column, which tints its cells: the column's own (`feminine.plural`), or for
+ * a column without one the noun's (`singular` of gãtvė is feminine).
+ */
+function genderOf(column: string, nounGender: string | undefined): string | undefined {
+	const own = column.split('.')[0];
+	return own === 'masculine' || own === 'feminine' ? own : nounGender;
+}
+
+/** The tint of a column's cells: its gender, and `plural` for a plural column, which takes the gender's stronger shade. */
+function tintClass(column: string, nounGender: string | undefined): Html | '' {
+	const gender = genderOf(column, nounGender);
+	if (!gender) return '';
+	return column.split('.').includes('plural') ? html` class="${gender} plural"` : html` class="${gender}"`;
 }
 
 /** The key of a paradigm cell, the same for an entry's every release: `declension.plural.genitive`. */
@@ -189,7 +243,14 @@ function nounGender(display: Display): string | undefined {
 	return display.facts.find((fact) => fact.key === 'masculine' || fact.key === 'feminine')?.key;
 }
 
-function tablesSection(sectionTitle: string, prefix: string, tables: Table[], entryKey: string, marks?: { entry: string; base: string; gender?: string }): Html | null {
+function tablesSection(
+	sectionTitle: string,
+	prefix: string,
+	tables: Table[],
+	entryKey: string,
+	caseLink: CaseLink,
+	nounGender: string | undefined,
+	marks?: { entry: string; base: string; gender?: string }): Html | null {
 	if (!tables.length) return null;
 	if (marks) checkCells(entryKey, tables);
 	const headingId = `forms-${prefix}`;
@@ -200,13 +261,14 @@ function tablesSection(sectionTitle: string, prefix: string, tables: Table[], en
 			(table, index) => html`<div class="table-scroll" role="region" aria-labelledby="${headingId} ${id(index)}" tabindex="0">
 <table>
 <caption id="${id(index)}">${tableTitle(table)}</caption>
-<thead><tr><td></td>${table.columns.map((column) => html`<th scope="col">${heading(column)}</th>`)}</tr></thead>
+<thead><tr><td></td>${table.columns.map((column) => html`<th scope="col"${tintClass(column, nounGender)}>${abbreviated(column)}</th>`)}</tr></thead>
 <tbody>
 ${table.rows.map(
-	(row) => html`<tr><th scope="row">${rowHeader(row)}</th>${table.columns.map((column) => {
+	(row) => html`<tr><th scope="row">${rowHeader(row, caseLink)}</th>${table.columns.map((column) => {
 		const form = table.cells[column]?.[row];
-		if (!form) return html`<td></td>`;
-		return marks ? html`<td data-cell="${cellKey(table, column, row)}">${form}</td>` : html`<td>${form}</td>`;
+		const tint = tintClass(column, nounGender);
+		if (!form) return html`<td${tint}></td>`;
+		return marks ? html`<td data-cell="${cellKey(table, column, row)}"${tint}>${form}</td>` : html`<td${tint}>${form}</td>`;
 	})}</tr>
 `
 )}</tbody>

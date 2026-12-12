@@ -1,4 +1,5 @@
-import { partOfSpeech } from '../labels';
+import { CASES_PAGE } from '../case-links';
+import { CASE_LABELS, partOfSpeech } from '../labels';
 import { type Crumb, href, html, page, SITE_NAME } from '../html';
 import { entryPath } from './entry';
 
@@ -29,7 +30,7 @@ export function upper(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function indexPage(letters: Letter[], baseUrl?: string, schemes: Crumb[] = [], builder = false): string {
+export function indexPage(letters: Letter[], baseUrl?: string, schemes: Crumb[] = [], builder = false, cases = false): string {
 	const path = 'index.html';
 	return page({
 		path,
@@ -38,7 +39,8 @@ export function indexPage(letters: Letter[], baseUrl?: string, schemes: Crumb[] 
 		baseUrl,
 		main: html`<h1 id="content" tabindex="-1">${SITE_NAME}</h1>
 <p>Lietuvių kalbos žodžiai su visomis kaitymo formomis. Pasirinkite raidę, kuria prasideda žodis.</p>
-<ul class="letters">${letters.map(
+${cases ? html`<p><a href="${href(path, CASES_PAGE)}">${CASE_LABELS.title}</a></p>
+` : ''}<ul class="letters">${letters.map(
 			(letter) => html`<li><a href="${href(path, letter.path)}">${upper(letter.letter)}</a></li>`
 		)}</ul>
 ${

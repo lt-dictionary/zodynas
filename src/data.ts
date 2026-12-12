@@ -93,3 +93,16 @@ export type SentenceFile = {
 	parts: import('lt-sentence').Parts;
 	lemmas: Record<string, { plain: string; gender?: 'masculine' | 'feminine'; cells: Record<string, string[]> }>;
 };
+
+/** The release's grammar/cases.json: per case its endings in every column, its numerals and its description. */
+export type CaseName = 'nominative' | 'genitive' | 'dative' | 'accusative' | 'instrumental' | 'locative' | 'vocative';
+export type CaseExample = { baseForm: string; entry?: string };
+export type CaseEndings = { nominative: string; singular: string[]; plural: string[] };
+export type CaseReferenceEntry = {
+	case: CaseName;
+	description?: string;
+	numerals: Record<'masculine' | 'feminine', { singular: string; plural: string }>;
+	nouns: ({ key: string; gender: 'masculine' | 'feminine'; example: CaseExample } & CaseEndings)[];
+	adjectives: { key: string; example: CaseExample; masculine: CaseEndings; feminine: CaseEndings }[];
+};
+export type CaseReference = { cases: CaseReferenceEntry[] };

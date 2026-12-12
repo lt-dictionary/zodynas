@@ -7,6 +7,12 @@
 	--link: #0645ad;
 	--focus: #0645ad;
 	--band: #f2f2f2;
+	/* Tints of a table cell by grammatical gender: blue for the masculine, pink for the feminine. */
+	--masculine: #e8f0fb;
+	--feminine: #fbe9f1;
+	/* The plural's shade of each gender: a little stronger, as the singular's and the plural's cells sit side by side. */
+	--masculine-plural: #d6e4f7;
+	--feminine-plural: #f5d6e4;
 	color-scheme: light dark;
 }
 
@@ -19,6 +25,10 @@
 		--link: #8ab4f8;
 		--focus: #8ab4f8;
 		--band: #1e1e1e;
+		--masculine: #1b2636;
+		--feminine: #33202a;
+		--masculine-plural: #24344d;
+		--feminine-plural: #47293a;
 	}
 }
 
@@ -214,6 +224,120 @@ tbody th .note {
 	font-size: 0.875rem;
 }
 
+/*
+ * The case page: the row headers stay in view while a wide table of endings scrolls sideways. A
+ * collapsed table paints the borders of a sticky cell in place of the cell, and Chrome loses them after
+ * a scroll; with separate borders each cell draws its own. A cell draws its right and bottom border,
+ * and the cells on the table's left and top edges add the left and top one.
+ */
+.case-table {
+	border-collapse: separate;
+	border-spacing: 0;
+}
+
+.case-table th,
+.case-table td {
+	border-width: 0 1px 1px 0;
+}
+
+.case-table thead tr:first-child > th {
+	border-top-width: 1px;
+}
+
+/* The number's cell is a row's first cell under its case's spanning cell, whose border it already has. */
+.case-table tr > :first-child:not(.number),
+.case-table thead th:first-of-type {
+	border-left-width: 1px;
+}
+
+.case-table tbody th {
+	position: sticky;
+	left: 0;
+	white-space: nowrap;
+}
+
+/* Any table cell of a gender; the text headers still name the gender, so the tint is never the only mark. */
+td.masculine,
+thead th.masculine {
+	background: var(--masculine);
+}
+
+td.feminine,
+thead th.feminine {
+	background: var(--feminine);
+}
+
+td.masculine.plural,
+thead th.masculine.plural {
+	background: var(--masculine-plural);
+}
+
+td.feminine.plural,
+thead th.feminine.plural {
+	background: var(--feminine-plural);
+}
+
+/*
+ * Both header columns of a table by case and number stay in view: the case's cell spans its two rows,
+ * and the number's cell sticks just right of it, so the case's cell needs a fixed width.
+ */
+.case-table th.case-name {
+	box-sizing: border-box;
+	width: 3rem;
+	min-width: 3rem;
+	vertical-align: middle;
+}
+
+.case-table th.number {
+	left: 3rem;
+}
+
+/* Each case's two rows, singular and plural, form a group: with the row above's bottom border, 2 px. */
+.case-table tr.case-start > * {
+	border-top-width: 1px;
+}
+
+/* An ending such as -iams would otherwise break after its hyphen. */
+.case-table tbody td {
+	white-space: nowrap;
+}
+
+/* Questions and descriptions wrap; only endings and numerals must not. */
+.case-table.cases tbody td {
+	white-space: normal;
+}
+
+.case-table thead td {
+	border: 0;
+}
+
+/* With the cell before's right border, 3 px between the genders. */
+.case-table .start {
+	border-left-width: 2px;
+}
+
+.case-table .example {
+	display: block;
+	font-size: 0.875rem;
+	color: var(--muted);
+}
+
+.case-tip {
+	position: absolute;
+	z-index: 1;
+	max-width: min(22rem, calc(100vw - 1rem));
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--line);
+	background: var(--background);
+	color: var(--text);
+	box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+	font-size: 0.875rem;
+}
+
+.case-tip p {
+	margin: 0.25rem 0 0;
+}
+
 .categories {
 	margin: 0.25rem 0 0;
 	color: var(--muted);
@@ -364,4 +488,8 @@ html.deck-bar-open {
 
 html.deck-bar-open body {
 	padding-bottom: calc(3rem + var(--deck-bar-height, 6rem));
+}
+
+.case-tip .questions {
+	color: var(--muted);
 }

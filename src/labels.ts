@@ -1,5 +1,7 @@
 import type { Display } from './data';
 
+import { html, type Html } from './html';
+
 /**
  * `text` is the term as it reads inside a sentence, an example label or a note (`vardininkas`, `vns.`);
  * a table heading capitalizes it unless `heading` gives the heading's own text (`Vienaskaita`), and a
@@ -91,12 +93,69 @@ export const PARTS_OF_SPEECH: Record<string, string> = {
 
 /** The question of each case a preposition can govern, shown beside the case's name. */
 export const CASE_QUESTIONS: Record<string, string> = {
+	nominative: 'kas?',
 	genitive: 'ko?',
 	dative: 'kam?',
 	accusative: 'ką?',
 	instrumental: 'kuo?',
 	locative: 'kur?'
 };
+
+/** The adjective questions of each case with questions, masculine then feminine; the vocative has none. */
+export const ADJECTIVE_QUESTIONS: Record<string, [string, string]> = {
+	nominative: ['koks?', 'kokia?'],
+	genitive: ['kokio?', 'kokios?'],
+	dative: ['kokiam?', 'kokiai?'],
+	accusative: ['kokį?', 'kokią?'],
+	instrumental: ['kokiu?', 'kokia?'],
+	locative: ['kokiame?', 'kokioje?']
+};
+
+/**
+ * The short names a table shows in place of a case's or a number's heading; the full heading is the
+ * abbreviation's title, which the deck script also reads for a card's label.
+ */
+export const ABBREVIATIONS: Record<string, string> = {
+	nominative: 'V.',
+	genitive: 'K.',
+	dative: 'N.',
+	accusative: 'G.',
+	instrumental: 'Įn.',
+	locative: 'Vt.',
+	vocative: 'Š.',
+	singular: 'Vien.',
+	plural: 'Daug.'
+};
+
+/** A table heading by its short name, `<abbr title="Kilmininkas">K.</abbr>`, or the plain heading for a key with none. */
+export function abbreviated(key: string): Html {
+	const short = ABBREVIATIONS[key];
+	return short ? html`<abbr title="${heading(key)}">${short}</abbr>` : html`${heading(key)}`;
+}
+
+/** The words of the case page and of the case tooltip. */
+export const CASE_LABELS = {
+	title: 'Linksniai',
+	intro: 'Linksnių klausimai, daiktavardžių ir būdvardžių galūnės, skaitvardžiai.',
+	overview: 'Linksniai ir jų klausimai',
+	caseColumn: 'Linksnis',
+	questionsColumn: 'Klausimai',
+	descriptionColumn: 'Vartojimas',
+	nouns: 'Daiktavardžiai',
+	adjectives: 'Būdvardžiai',
+	numerals: 'Skaitvardžiai',
+	masculine: 'Vyriškoji giminė',
+	feminine: 'Moteriškoji giminė',
+	more: 'Plačiau: linksnių lentelė'
+};
+
+/** The questions of a case as one line: the noun question, then the adjective questions (`ko? kokio? kokios?`). */
+export function caseQuestionLine(key: string): string {
+	if (key === 'vocative') return '';
+	const adjective = ADJECTIVE_QUESTIONS[key];
+	if (!adjective) throw new Error(`No adjective questions for the case "${key}"`);
+	return [caseQuestion(key), ...adjective].join(' ');
+}
 
 /** The Lithuanian label of each role a verb frame's slot can have. */
 export const ROLE_LABELS: Record<string, string> = {

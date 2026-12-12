@@ -1,12 +1,14 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { Entry, SentenceFile } from './data';
+import type { CaseReference, Entry, SentenceFile } from './data';
 
 import { beginning, compareEntries, compareText, firstLetter } from './alphabet';
 import { categoryPath, type Classification, NO_CLASSIFICATION, published, schemePath } from './categories';
 import { missingLabels } from './labels';
 import { BUILDER_INDEX, builderIndexPage, builderPage, builderPath } from './pages/builder';
+import { CASES_PAGE, CASES_SCRIPT } from './case-links';
+import { caseNotes, casesPage } from './pages/cases';
 import { categoryPage, schemePage } from './pages/categories';
 import { type CategoryLine, DECK_SCRIPT, entryPage, entryPath } from './pages/entry';
 import { beginningPage, beginningPath, indexPage, type Letter, LETTER_LIMIT, letterPage, letterPath, upper } from './pages/index';
@@ -57,12 +59,16 @@ export type SiteOptions = {
 	builderScript?: string;
 	/** The entry pages' deck script, one file they all load; left out, the pages have no deck controls. */
 	deckScript?: string;
+	/** The release's case reference; given, the site has the case page and entry pages link case names to it. */
+	cases?: CaseReference;
+	/** The case links' tooltip script, one file the entry pages with described cases load. */
+	casesScript?: string;
 };
 
 /** Every file of the site, path to content. */
 export function planSite(
 	entries: Entry[],
-	{ css, baseUrl, letterLimit, sitemapLimit, classification = NO_CLASSIFICATION, sentences = [], builderScript, deckScript }: SiteOptions
+	{ css, baseUrl, letterLimit, sitemapLimit, classification = NO_CLASSIFICATION, sentences = [], builderScript, deckScript, cases, casesScript }: SiteOptions
 ): Map<string, string> {
 	const missing = missingLabels(entries);
 	if (missing.length) throw new Error(`No English text for these label keys: ${missing.join(', ')}`);
@@ -92,7 +98,10 @@ export function planSite(
 	for (const file of builders) files.set(builderPath(file.verb), builderPage(file, byKey.get(file.verb)!.baseForm, baseUrl, builderScript));
 	if (builders.length) files.set(BUILDER_INDEX, builderIndexPage(builders.map((file) => ({ verb: file.verb, baseForm: byKey.get(file.verb)!.baseForm })), baseUrl));
 
-	files.set('index.html', indexPage(letters, baseUrl, shown.schemes.map((scheme) => ({ text: scheme.name, path: schemePath(scheme.id) })), builders.length > 0));
+	files.set('index.html', indexPage(letters, baseUrl, shown.schemes.map((scheme) => ({ text: scheme.name, path: schemePath(scheme.id) })), builders.length > 0, cases !== undefined));
+	const notes = cases ? caseNotes(cases) : undefined;
+	if (cases) files.set(CASES_PAGE, casesPage(cases, baseUrl));
+	if (cases && casesScript !== undefined) files.set(CASES_SCRIPT, casesScript);
 	files.set('404.html', notFoundPage(css, baseUrl));
 	files.set('site.css', css);
 	if (deckScript !== undefined) files.set(DECK_SCRIPT, deckScript);
@@ -112,7 +121,7 @@ export function planSite(
 			const listing = letter.beginnings ? [letterCrumb, { text: upper(group.text), path: group.path }] : [letterCrumb];
 			for (const entry of group.entries) {
 				const sharesTitle = titleCount.get(titleOf(entry))! > 1;
-				files.set(entryPath(entry.key), entryPage({ key: entry.key, display: entry.display, listing, baseUrl, categories: linesOf(entry.display), sharesTitle, builder: builderOf.get(entry.key), deck: deckScript !== undefined }));
+				files.set(entryPath(entry.key), entryPage({ key: entry.key, display: entry.display, listing, baseUrl, categories: linesOf(entry.display), sharesTitle, builder: builderOf.get(entry.key), deck: deckScript !== undefined, caseNotes: notes }));
 			}
 		}
 	}

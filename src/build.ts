@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { buildSync } from 'esbuild';
 
 import { buildCss } from './css';
-import { readReleases, readSentences } from './release';
+import { readCases, readReleases, readSentences } from './release';
 import { megabytes, planSite, writeSite } from './site';
 
 const PACKAGE_DIR = resolve(import.meta.dirname, '..');
@@ -48,6 +48,20 @@ export function deckScript(): string {
 	return result.outputFiles[0].text;
 }
 
+/** The case links' tooltip script, one file at the website's root that entry pages with described cases load. */
+export function casesScript(): string {
+	const result = buildSync({
+		entryPoints: [join(PACKAGE_DIR, 'src/cases/tooltip.ts')],
+		bundle: true,
+		format: 'esm',
+		target: 'es2017',
+		minify: true,
+		write: false,
+		logLevel: 'warning'
+	});
+	return result.outputFiles[0].text;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const [dictionaryArg, categoriesArg, outArg, ...flags] = process.argv.slice(2);
 	if (!dictionaryArg || !categoriesArg || !outArg) {
@@ -59,10 +73,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 		const dictionary = resolve(dictionaryArg);
 		const { entries, classification } = readReleases(dictionary, resolve(categoriesArg));
 		const sentences = readSentences(dictionary);
+		const cases = readCases(dictionary);
 		const css = buildCss(resolve(PACKAGE_DIR, 'styles/site.css'), PACKAGE_DIR);
 		const out = resolve(outArg);
 		const script = sentences.length ? builderScript(dictionary) : undefined;
-		const result = writeSite(planSite(entries, { css, baseUrl, classification, sentences, builderScript: script, deckScript: deckScript() }), out);
+		const result = writeSite(planSite(entries, { css, baseUrl, classification, sentences, builderScript: script, deckScript: deckScript(), cases, casesScript: casesScript() }), out);
 		console.log(`Wrote ${relative(process.cwd(), out)}`);
 		console.log(`  ${entries.length} entries, ${result.files} files, ${megabytes(result.bytes)}`);
 	} catch (error) {
