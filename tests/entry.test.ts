@@ -27,7 +27,7 @@ const fixturePage = (path: string) => {
 	return pageIn(fixture, path);
 };
 
-const captions = (page: string) => [...page.matchAll(/<caption id="[^"]+">(.*?)<\/caption>/g)].map((m) => m[1]);
+const titles = (page: string) => [...page.matchAll(/<h3 id="table-[^"]+">(.*?)<\/h3>/g)].map((m) => m[1]);
 
 describe('addresses', () => {
 	test('every entry has a page at its entry key', () => {
@@ -67,7 +67,7 @@ describe('aiškùs', () => {
 
 	test('the section Formos comes first with aiškaus in its declension table, and Kirčiuotos formos below it has aiškaũs in the same cell', () => {
 		const [before, plain, stressed] = page().split(/<h2 id="forms-(?:plain|stressed)">/);
-		expect(before).not.toContain('<table>');
+		expect(before).not.toContain('<table');
 		expect(plain.startsWith('Formos</h2>')).toBe(true);
 		expect(stressed.startsWith('Kirčiuotos formos</h2>')).toBe(true);
 		const genitive = (section: string) => section.split('</table>')[0].match(/<th scope="row"><abbr title="Kilmininkas">K\.<\/abbr><\/th><td[^>]*>([^<]+)<\/td>/)![1];
@@ -94,18 +94,18 @@ describe('aiškùs', () => {
 		expect(planSite([proga], { css }).get('noun/proga.html')).toContain('>proga</h1>\n<p class="stress">Kirčiavimas: progà, próga</p>');
 	});
 
-	test('shows four paradigm tables with captions in each of its two sections', () => {
+	test('shows four paradigm tables with titles in each of its two sections', () => {
 		const four = ['Linksniavimas', 'Įvardžiuotinės formos', expect.stringMatching(/^Aukštesnysis laipsnis/), expect.stringMatching(/^Aukščiausiasis laipsnis/)];
-		expect(captions(page())).toEqual([...four, ...four]);
+		expect(titles(page())).toEqual([...four, ...four]);
 	});
 
-	test('names the comparative aiškesnis in the plain caption and aiškèsnis in the stressed one', () => {
-		const comparative = captions(page()).filter((caption) => caption.startsWith('Aukštesnysis laipsnis'));
+	test('names the comparative aiškesnis in the plain title and aiškèsnis in the stressed one', () => {
+		const comparative = titles(page()).filter((title) => title.startsWith('Aukštesnysis laipsnis'));
 		expect(comparative).toEqual([expect.stringContaining('aiškesnis'), expect.stringContaining('aiškèsnis')]);
 	});
 
 	test('the declension table has a header per case row and per gender and number column, and the lexicon form aiškùs', () => {
-		const declension = page().split('<h2 id="forms-stressed">')[1].split('<table>')[1].split('</table>')[0];
+		const declension = page().split('<h2 id="forms-stressed">')[1].split('<table class="paradigm-table"')[1].split('</table>')[0];
 		expect(declension).toContain('<th scope="col" class="masculine">vyr. vns.</th>');
 		expect(declension).toContain('<th scope="col" class="feminine plural">mot. dgs.</th>');
 		const names = { 'V.': 'Vardininkas', 'K.': 'Kilmininkas', 'N.': 'Naudininkas', 'G.': 'Galininkas', 'Įn.': 'Įnagininkas', 'Vt.': 'Vietininkas', 'Š.': 'Šauksmininkas' };
@@ -115,10 +115,14 @@ describe('aiškùs', () => {
 		expect(declension).toMatch(/<th scope="row"><abbr title="Vardininkas">V\.<\/abbr><\/th><td data-cell="declension\.masculine\.singular\.nominative" class="masculine">aiškùs<\/td>/);
 	});
 
-	test('every table scrolls in its own keyboard-focusable block labelled by its section heading and its caption, and no id repeats', () => {
-		const blocks = [...page().matchAll(/<div class="table-scroll" role="region" aria-labelledby="([^"]+)" tabindex="0">\n<table>\n<caption id="([^"]+)">/g)];
+	test('every table has its title in a heading just above its own keyboard-focusable block, which its section heading and the title name, and is named by the title', () => {
+		const blocks = [...page().matchAll(/<h3 id="([^"]+)">[^\n]*<\/h3>\n<div class="table-scroll" role="region" aria-labelledby="([^"]+)" tabindex="0">\n<table class="paradigm-table" aria-labelledby="([^"]+)">/g)];
 		expect(blocks).toHaveLength(8);
-		blocks.forEach(([, labelledBy, id], index) => expect(labelledBy).toBe(`${index < 4 ? 'forms-plain' : 'forms-stressed'} ${id}`));
+		blocks.forEach(([, id, region, table], index) => {
+			expect(region).toBe(`${index < 4 ? 'forms-plain' : 'forms-stressed'} ${id}`);
+			expect(table).toBe(id);
+		});
+		expect(page()).not.toContain('<caption');
 		const ids = [...page().matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
 		expect(new Set(ids).size).toBe(ids.length);
 	});
@@ -173,7 +177,7 @@ describe('translations and senses', () => {
 describe('rỹškinti', () => {
 	test('shows a conjugation table by person and tense, and an imperative table', () => {
 		const page = pageOf('verb/ryskinti.html');
-		expect(captions(page)).toEqual(['Asmenavimas', 'Liepiamoji nuosaka', 'Asmenavimas', 'Liepiamoji nuosaka']);
+		expect(titles(page)).toEqual(['Asmenavimas', 'Liepiamoji nuosaka', 'Asmenavimas', 'Liepiamoji nuosaka']);
 		expect(page).toContain('<th scope="col">Esamasis</th>');
 		for (const [pronoun, person] of [['aš', '1 asm. vns.'], ['tu', '2 asm. vns.'], ['jis / ji', '3 asm. vns.'], ['mes', '1 asm. dgs.'], ['jūs', '2 asm. dgs.'], ['jie / jos', '3 asm. dgs.']]) {
 			expect(page).toContain(`<th scope="row">${pronoun} <span class="note">${person}</span></th>`);
@@ -234,7 +238,7 @@ describe('function words', () => {
 
 	test('the page of taĩp pàt has no paradigm table and no empty example label', () => {
 		const page = fixturePage('particle/taip-pat.html');
-		expect(page).not.toContain('<table>');
+		expect(page).not.toContain('<table');
 		expect(page).not.toContain('<span class="note"></span>');
 	});
 });

@@ -237,12 +237,16 @@ function checkCells(entryKey: string, tables: Table[]): void {
 			}
 }
 
-/** The plain and the stressed copy of one table share a caption, so each region is named by its section heading too. */
 /** The noun's gender, which the deck script keeps on its cards so that a study card's numeral agrees. */
 function nounGender(display: Display): string | undefined {
 	return display.facts.find((fact) => fact.key === 'masculine' || fact.key === 'feminine')?.key;
 }
 
+/**
+ * Each table's title is a heading above its scrolling block, not a caption: a caption would scroll out
+ * of view with the table. The plain and the stressed copy of one table share a title, so each region is
+ * named by its section heading too.
+ */
 function tablesSection(
 	sectionTitle: string,
 	prefix: string,
@@ -258,9 +262,9 @@ function tablesSection(
 	return section(
 		sectionTitle,
 		tables.map(
-			(table, index) => html`<div class="table-scroll" role="region" aria-labelledby="${headingId} ${id(index)}" tabindex="0">
-<table>
-<caption id="${id(index)}">${tableTitle(table)}</caption>
+			(table, index) => html`<h3 id="${id(index)}">${tableTitle(table)}</h3>
+<div class="table-scroll" role="region" aria-labelledby="${headingId} ${id(index)}" tabindex="0">
+<table class="paradigm-table" aria-labelledby="${id(index)}">
 <thead><tr><td></td>${table.columns.map((column) => html`<th scope="col"${tintClass(column, nounGender)}>${abbreviated(column)}</th>`)}</tr></thead>
 <tbody>
 ${table.rows.map(

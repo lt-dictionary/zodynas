@@ -26,6 +26,54 @@ test.describe('at a viewport 320 CSS pixels wide', () => {
 		await page.keyboard.press('ArrowRight');
 		await expect.poll(() => block.evaluate((b) => b.scrollLeft)).toBeGreaterThan(0);
 	});
+
+	/** Scrolls the stressed section's first table block to its end; returns where its row headers and title then are. */
+	async function scrolledToEnd(page: import('@playwright/test').Page, title: string) {
+		const heading = page.locator('#forms-stressed ~ h3', { hasText: title }).first();
+		const block = heading.locator('xpath=following-sibling::div[1]');
+		const before = await heading.boundingBox();
+		await block.evaluate((b) => (b.scrollLeft = b.scrollWidth));
+		await expect.poll(() => block.evaluate((b) => b.scrollLeft)).toBeGreaterThan(0);
+		const left = (await block.boundingBox())!.x;
+		const headers = await block.locator('tbody th').evaluateAll((ths) => ths.map((th) => ({ text: th.firstChild!.textContent!.trim(), x: th.getBoundingClientRect().x })));
+		return { left, headers, before, after: await heading.boundingBox() };
+	}
+
+	test('the rỹškinti conjugation table keeps its row headers and its title in view when scrolled to its end', async ({ page }) => {
+		await page.goto('verb/ryskinti.html');
+		const { left, headers, before, after } = await scrolledToEnd(page, 'Asmenavimas');
+		expect(headers.map((h) => h.text)).toEqual(['aš', 'tu', 'jis / ji', 'mes', 'jūs', 'jie / jos']);
+		for (const header of headers) expect(Math.abs(header.x - left)).toBeLessThanOrEqual(1);
+		expect(after).toEqual(before);
+		expect(before!.x).toBeGreaterThanOrEqual(0);
+	});
+
+	test('a person’s row header of rỹškinti takes 2 lines: its pronoun and its note', async ({ page }) => {
+		await page.goto('verb/ryskinti.html');
+		const header = page.locator('.paradigm-table tbody th').first();
+		const lines = await header.evaluate((th) => {
+			const line = parseFloat(getComputedStyle(th.querySelector('.note')!).lineHeight);
+			const text = parseFloat(getComputedStyle(th).lineHeight);
+			const padding = parseFloat(getComputedStyle(th).paddingTop) + parseFloat(getComputedStyle(th).paddingBottom);
+			return { height: th.getBoundingClientRect().height - padding, twoLines: text + line };
+		});
+		expect(lines.height).toBeLessThanOrEqual(lines.twoLines + 1);
+	});
+
+	test('the aiškùs declension table keeps its case row headers in view when scrolled to its end', async ({ page }) => {
+		await page.goto('adjective/aiskus.html');
+		const { left, headers } = await scrolledToEnd(page, 'Linksniavimas');
+		expect(headers.map((h) => h.text)).toEqual(['V.', 'K.', 'N.', 'G.', 'Įn.', 'Vt.', 'Š.']);
+		for (const header of headers) expect(Math.abs(header.x - left)).toBeLessThanOrEqual(1);
+	});
+
+	test('the gãtvė declension table fits its block, with its title above it', async ({ page }) => {
+		await page.goto('noun/gatve.html');
+		const block = page.locator('#forms-stressed ~ .table-scroll').first();
+		const widths = await block.evaluate((b) => ({ scroll: b.scrollWidth, client: b.clientWidth }));
+		expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+		await expect(block.locator('xpath=preceding-sibling::*[1]')).toHaveText('Linksniavimas');
+	});
 });
 
 test.describe('with JavaScript turned off', () => {

@@ -66,3 +66,11 @@ test('text grows with the browser font size and nothing overlaps at 200%', async
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('the stressed table Asmenavimas of rỹškinti is named by its title, a heading right after its section’s heading and one level below it', async ({ page }) => {
+	await page.goto('verb/ryskinti.html');
+	const section = page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Kirčiuotos formos' }) });
+	await expect(section.getByRole('table').first()).toHaveAccessibleName('Asmenavimas');
+	const headings = await page.getByRole('heading').evaluateAll((all) => all.map((h) => `${h.tagName} ${h.textContent!.trim()}`));
+	expect(headings[headings.indexOf('H2 Kirčiuotos formos') + 1]).toBe('H3 Asmenavimas');
+});

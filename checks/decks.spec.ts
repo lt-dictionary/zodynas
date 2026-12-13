@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -35,6 +36,21 @@ const bar = (page: Page) => page.locator('.deck-bar');
 const oneDeck = (cards: unknown[]) => ({ version: 1, current: 'a1', decks: [{ id: 'a1', name: 'Gatvė ir kt.', updatedAt: '2026-12-01', cards }] });
 
 test.describe('the deck controls of an entry page', () => {
+	// The labels a build gave before the tables' titles moved out of their captions. A changed label
+	// would split a learner's results for a card between the old label and the new one.
+	const LABELS: Record<string, Record<string, string>> = JSON.parse(readFileSync(resolve('checks/card-labels.json'), 'utf8'));
+	for (const [path, labels] of Object.entries(LABELS)) {
+		test(`the cards added from ${path} keep the labels an earlier build gave them`, async ({ page }) => {
+			await page.goto(path);
+			await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, current: 'a1', decks: [{ id: 'a1', name: 'K', updatedAt: '2026-12-01', cards: [] }] })), KEY);
+			await page.reload();
+			await page.getByRole('button', { name: 'Pridėti į pratybas' }).click();
+			await expect(bar(page)).toBeVisible();
+			const cards = (await stored(page)).decks[0].cards as unknown as { key: string; label: string }[];
+			expect(Object.fromEntries(cards.map((card) => [card.key, card.label]))).toEqual(labels);
+		});
+	}
+
 	test('the whole word adds the 14 forms of gãtvė to the current deck, from gãtvė to gãtvės', async ({ page }) => {
 		await openWith(page, oneDeck([]));
 		await page.getByRole('button', { name: 'Pridėti į pratybas' }).click();

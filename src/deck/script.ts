@@ -86,7 +86,8 @@ function cellsOf(section: HTMLElement): Cell[] {
 		const table = td.closest('table')!;
 		const row = td.parentElement as HTMLTableRowElement;
 		const column = table.tHead ? table.tHead.rows[0].cells[td.cellIndex] : null;
-		const label = `${headerText(table.caption)}: ${headerText(row.querySelector('th'))}, ${headerText(column)}`;
+		const title = document.getElementById(table.getAttribute('aria-labelledby') || '');
+		const label = `${headerText(title)}: ${headerText(row.querySelector('th'))}, ${headerText(column)}`;
 		const text = (td.textContent || '').trim();
 		const form: NewCard = { entry, cell: td.dataset.cell!, baseForm, label, forms: text.split(', ') };
 		if (gender === 'masculine' || gender === 'feminine') form.gender = gender;
