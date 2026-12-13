@@ -423,6 +423,18 @@ thead th.feminine.plural {
 	border-radius: 0;
 }
 
+.deck-icon {
+	width: 1.125em;
+	height: 1.125em;
+	margin-right: 0.375em;
+	vertical-align: -0.2em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
 .deck button:focus-visible,
 .deck-phrase input:focus-visible,
 .deck-pick input:focus-visible {

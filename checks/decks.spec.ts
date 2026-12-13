@@ -52,6 +52,16 @@ test.describe('the deck controls of an entry page', () => {
 		expect(cards.find((card) => card.key === 'noun/gatve#declension.plural.genitive')?.gender).toBe('feminine');
 	});
 
+	test('the add and select buttons show an icon before their text, hidden from screen readers', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pasirinkti formas' }).click();
+		for (const name of ['Pridėti į pratybas', 'Pasirinkti formas', 'Pridėti pasirinktas']) {
+			const button = page.locator('.deck button', { hasText: name });
+			await expect(button.locator('svg.deck-icon[aria-hidden="true"]')).toHaveCount(1);
+			await expect(button).toHaveText(name);
+		}
+	});
+
 	test('the first add ever creates the deck Kaladė with today’s date and makes it current', async ({ page }) => {
 		await openWith(page, null);
 		await expect(page.locator('.deck-line')).toHaveText('Kaladžių dar nėra: pirmas pridėjimas sukurs kaladę.');

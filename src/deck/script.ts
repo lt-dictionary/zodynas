@@ -16,6 +16,24 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, attributes: Reco
 	return node;
 }
 
+const ICONS = {
+	add: 'M12 5v14M5 12h14',
+	select: 'M4 6l2 2 4-4M4 16l2 2 4-4M13 7h7M13 17h7',
+	addSelected: 'M4 7l2 2 4-4M13 7h7M13 17h7M7 13v8M3 17h8'
+};
+
+/** A button with an icon before its text. The icon is hidden from screen readers, the text names the button. */
+function iconButton(icon: keyof typeof ICONS, text: string): HTMLButtonElement {
+	const svgNs = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(svgNs, 'svg');
+	const attributes: Record<string, string> = { class: 'deck-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' };
+	for (const name of Object.keys(attributes)) svg.setAttribute(name, attributes[name]);
+	const path = document.createElementNS(svgNs, 'path');
+	path.setAttribute('d', ICONS[icon]);
+	svg.appendChild(path);
+	return element('button', { type: 'button' }, svg, text);
+}
+
 /** Reading `window.localStorage` throws where storage is blocked, and some browsers refuse only the write. */
 function workingStorage(): Storage | null {
 	try {
@@ -108,10 +126,10 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 	if (!cells.length) return;
 
 	const line = element('p', { class: 'deck-line' });
-	const addAll = element('button', { type: 'button' }, L.add);
-	const select = element('button', { type: 'button' }, L.select);
+	const addAll = iconButton('add', L.add);
+	const select = iconButton('select', L.select);
 	const actions = element('p', { class: 'deck-actions' }, addAll, ' ', select);
-	const addPicked = element('button', { type: 'button' }, L.addSelected);
+	const addPicked = iconButton('addSelected', L.addSelected);
 	const cancel = element('button', { type: 'button' }, L.cancel);
 	const picking = element('p', { class: 'deck-actions', hidden: '' }, addPicked, ' ', cancel);
 	const message = element('p', { class: 'deck-message', role: 'status', 'aria-live': 'polite' });
