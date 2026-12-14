@@ -5,6 +5,7 @@
  */
 import { added, allHeld, DECK_LABELS as L, deckLine, full } from './labels';
 import { findWord, PHRASE_PRONOUNS, phraseCards, searchKey, type WordCells } from './phrase';
+import { rangeSelect } from './range-select';
 import { addCards, CARD_LIMIT, currentDeck, type Decks, type NewCard, parseDecks, STORAGE_KEY } from './store';
 
 type Cell = { td: HTMLTableCellElement; form: NewCard; text: string };
@@ -140,6 +141,7 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 	const bar = element('div', { class: 'deck-bar', hidden: '' }, barText, element('p', { class: 'deck-bar-actions' }, study, ' ', close));
 	let barDeck: string | null = null;
 	const boxes: { cell: Cell; box: HTMLInputElement }[] = [];
+	rangeSelect(section, () => boxes.map(({ box }) => box));
 
 	const read = (): Decks | 'newer' | 'unreadable' => {
 		try {

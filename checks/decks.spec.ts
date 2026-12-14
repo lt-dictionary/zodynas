@@ -33,6 +33,12 @@ async function openWith(page: Page, stored: unknown): Promise<void> {
 const stored = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), KEY) as Promise<Stored>;
 const today = (page: Page) => page.evaluate(() => new Date().toISOString().slice(0, 10));
 const bar = (page: Page) => page.locator('.deck-bar');
+const VAZIUOTI = 'verb/vaziuoti.html';
+/** The box the selection mode puts in a cell of the stressed tables; the plain tables have none. */
+const box = (page: Page, cell: string) => page.locator(`td[data-cell="${cell}"] input[type="checkbox"]`);
+/** The cells whose box is checked and can still be changed, in page order. */
+const checkedCells = (page: Page) =>
+	page.locator('td[data-cell] input[type="checkbox"]:checked:not(:disabled)').evaluateAll((boxes) => boxes.map((b) => (b.closest('td') as HTMLElement).dataset.cell as string));
 const oneDeck = (cards: unknown[]) => ({ version: 1, current: 'a1', decks: [{ id: 'a1', name: 'Gatvė ir kt.', updatedAt: '2026-12-01', cards }] });
 
 test.describe('the deck controls of an entry page', () => {
@@ -107,6 +113,65 @@ test.describe('the deck controls of an entry page', () => {
 		const box = page.getByRole('checkbox', { name: 'gãtvių: Linksniavimas: Kilmininkas, Daugiskaita' });
 		await expect(box).toBeChecked();
 		await expect(box).toBeDisabled();
+	});
+
+	test('a Shift-click checks the range from the last box changed and leaves a form the deck holds as it is', async ({ page }) => {
+		await openWith(page, oneDeck([genitivePlural]));
+		await page.getByRole('button', { name: 'Pasirinkti formas' }).click();
+		await box(page, 'declension.plural.nominative').click();
+		await box(page, 'declension.plural.dative').click({ modifiers: ['Shift'] });
+		expect(await checkedCells(page)).toEqual(['declension.plural.nominative', 'declension.plural.dative']);
+		await expect(box(page, 'declension.plural.genitive')).toBeChecked();
+		await expect(box(page, 'declension.plural.genitive')).toBeDisabled();
+	});
+
+	test('a Shift-click unchecks the run of the column from N. to Š.', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pasirinkti formas' }).click();
+		await box(page, 'declension.singular.nominative').click();
+		await box(page, 'declension.singular.vocative').click({ modifiers: ['Shift'] });
+		await box(page, 'declension.singular.dative').click();
+		await box(page, 'declension.singular.vocative').click({ modifiers: ['Shift'] });
+		expect(await checkedCells(page)).toEqual(['declension.singular.nominative', 'declension.singular.genitive']);
+	});
+
+	test('reopening the selection mode forgets the last box changed', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pasirinkti formas' }).click();
+		await box(page, 'declension.singular.nominative').click();
+		await page.getByRole('button', { name: 'Atšaukti' }).click();
+		await page.getByRole('button', { name: 'Pasirinkti formas' }).click();
+		await box(page, 'declension.singular.locative').click({ modifiers: ['Shift'] });
+		expect(await checkedCells(page)).toEqual(['declension.singular.locative']);
+	});
+
+	test.describe('on the page of važiúoti', () => {
+		test.beforeEach(async ({ page }) => {
+			await page.goto(VAZIUOTI);
+			await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, current: 'a1', decks: [{ id: 'a1', name: 'K', updatedAt: '2026-12-01', cards: [] }] })), KEY);
+			await page.reload();
+			await page.getByRole('button', { name: 'Pasirinkti formas' }).click();
+		});
+
+		test('a Shift-click down one column takes the six forms of Esamasis and none of Būtasis kartinis', async ({ page }) => {
+			await box(page, 'conjugation.present.firstSingular').click();
+			await box(page, 'conjugation.present.thirdPlural').click({ modifiers: ['Shift'] });
+			const cells = await checkedCells(page);
+			expect(cells).toHaveLength(6);
+			expect(cells.every((cell) => cell.startsWith('conjugation.present.'))).toBe(true);
+		});
+
+		test('a Shift-click across two rows and two columns takes the rectangle', async ({ page }) => {
+			await box(page, 'conjugation.present.firstSingular').click();
+			await box(page, 'conjugation.past.secondSingular').click({ modifiers: ['Shift'] });
+			expect((await checkedCells(page)).sort()).toEqual(['conjugation.past.firstSingular', 'conjugation.past.secondSingular', 'conjugation.present.firstSingular', 'conjugation.present.secondSingular']);
+		});
+
+		test('a Shift-click into the next table follows the page', async ({ page }) => {
+			await box(page, 'conjugation.conditional.thirdPlural').click();
+			await box(page, 'imperative.imperative.firstPlural').click({ modifiers: ['Shift'] });
+			expect(await checkedCells(page)).toEqual(['conjugation.conditional.thirdPlural', 'imperative.imperative.secondSingular', 'imperative.imperative.firstPlural']);
+		});
 	});
 
 	test('cancelling leaves the selection mode adding nothing', async ({ page }) => {
