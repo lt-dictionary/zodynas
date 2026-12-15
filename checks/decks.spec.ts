@@ -376,12 +376,24 @@ test.describe('phrase cards on a noun page', () => {
 	type PhraseCard = { key: string; cell: string; baseForm: string; forms: string[]; gender?: string; parts?: { entry: string; forms: string[] }[] };
 	const phraseCardsOf = async (page: Page) => (await stored(page)).decks[0].cards as unknown as PhraseCard[];
 	const form = (page: Page) => page.getByRole('group', { name: 'Pridėti junginį' });
+	const field = (page: Page, name: string) => form(page).getByRole('combobox', { name, exact: true });
+	const FIRST = 'Būdvardis arba dalyvis';
+	const SECOND = 'Antras būdvardis arba dalyvis';
+	const THIRD = 'Trečias būdvardis arba dalyvis';
 
 	async function addPhrase(page: Page, pronoun: string, word: string): Promise<void> {
 		await page.getByRole('button', { name: 'Pridėti junginį' }).click();
 		await form(page).getByRole('radio', { name: pronoun }).check();
-		await form(page).getByRole('combobox', { name: 'Būdvardis arba dalyvis' }).fill(word);
+		await field(page, FIRST).fill(word);
 		await form(page).getByRole('button', { name: 'Pridėti junginius' }).click();
+	}
+
+	/** Opens the form and fills one field per word, adding the fields it needs. */
+	async function fillWords(page: Page, pronoun: string, words: string[]): Promise<void> {
+		await page.getByRole('button', { name: 'Pridėti junginį' }).click();
+		await form(page).getByRole('radio', { name: pronoun }).check();
+		for (let i = 1; i < words.length; i++) await form(page).getByRole('button', { name: 'Pridėti žodį' }).click();
+		for (const [i, name] of [FIRST, SECOND, THIRD].slice(0, words.length).entries()) await field(page, name).fill(words[i]);
 	}
 
 	test('tàs and naujas give 12 phrase cards, one for each case but the vocative in both numbers', async ({ page }) => {
@@ -426,7 +438,7 @@ test.describe('phrase cards on a noun page', () => {
 		await openWith(page, oneDeck([]));
 		await addPhrase(page, 'Be įvardžio', '');
 		await expect(form(page).getByRole('status')).toHaveText('Pasirinkite įvardį arba įrašykite būdvardį ar dalyvį.');
-		await expect(form(page).getByRole('combobox', { name: 'Būdvardis arba dalyvis' })).toBeFocused();
+		await expect(field(page, FIRST)).toBeFocused();
 		expect(await phraseCardsOf(page)).toHaveLength(0);
 	});
 
@@ -445,6 +457,79 @@ test.describe('phrase cards on a noun page', () => {
 		expect(await phraseCardsOf(page)).toHaveLength(0);
 	});
 
+	test('Pridėti žodį adds a second and a third field and is hidden with three', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pridėti junginį' }).click();
+		const addWord = form(page).getByRole('button', { name: 'Pridėti žodį' });
+		await addWord.click();
+		await expect(field(page, SECOND)).toBeFocused();
+		await addWord.click();
+		await expect(field(page, THIRD)).toBeFocused();
+		await expect(addWord).toBeHidden();
+		await expect(form(page).getByRole('combobox')).toHaveCount(3);
+	});
+
+	test('removing the second of three fields moves the third up and the focus to the first', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await fillWords(page, 'Be įvardžio', ['naujas', 'platus', 'senas']);
+		await form(page).getByRole('button', { name: `Pašalinti: ${SECOND}` }).click();
+		await expect(form(page).getByRole('combobox')).toHaveCount(2);
+		await expect(field(page, SECOND)).toHaveValue('senas');
+		await expect(field(page, FIRST)).toBeFocused();
+		await expect(form(page).getByRole('button', { name: 'Pridėti žodį' })).toBeVisible();
+		await expect(form(page).getByRole('button', { name: `Pašalinti: ${THIRD}` })).toHaveCount(0);
+	});
+
+	test('two adjectives give 14 phrase cards, the words in field order', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await fillWords(page, 'Be įvardžio', ['naujas', 'platus']);
+		await form(page).getByRole('button', { name: 'Pridėti junginius' }).click();
+		await expect(bar(page).getByRole('status')).toHaveText('Pridėta 14 kortelių į kaladę „Gatvė ir kt.“');
+		const cards = await phraseCardsOf(page);
+		expect(cards).toHaveLength(14);
+		expect(cards.find((card) => card.cell === 'declension.plural.genitive')).toMatchObject({
+			key: 'noun/gatve#declension.plural.genitive+adjective/naujas+adjective/platus',
+			baseForm: 'naujà platì gãtvė',
+			forms: ['naujų̃ plačių̃ gãtvių']
+		});
+	});
+
+	test('an empty added field is left out of the phrase', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await fillWords(page, 'tàs', ['naujas', '']);
+		await form(page).getByRole('button', { name: 'Pridėti junginius' }).click();
+		await expect(bar(page).getByRole('status')).toHaveText('Pridėta 12 kortelių į kaladę „Gatvė ir kt.“');
+		expect((await phraseCardsOf(page)).find((card) => card.cell === 'declension.plural.genitive')?.key).toBe('noun/gatve#declension.plural.genitive+pronoun/tas+adjective/naujas');
+	});
+
+	test('a word typed twice is refused on the later field, and nothing is added', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await fillWords(page, 'Be įvardžio', ['naujas', 'naũjas']);
+		await form(page).getByRole('button', { name: 'Pridėti junginius' }).click();
+		await expect(form(page).getByRole('status')).toHaveText('Šis žodis jau įrašytas.');
+		await expect(field(page, SECOND)).toBeFocused();
+		expect(await phraseCardsOf(page)).toHaveLength(0);
+	});
+
+	test('Tab reaches each field, its Pašalinti button and then the form buttons', async ({ page }) => {
+		await openWith(page, oneDeck([]));
+		await page.getByRole('button', { name: 'Pridėti junginį' }).click();
+		await form(page).getByRole('button', { name: 'Pridėti žodį' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(field(page, SECOND)).toBeFocused();
+		await field(page, FIRST).focus();
+		for (const target of [
+			field(page, SECOND),
+			form(page).getByRole('button', { name: `Pašalinti: ${SECOND}` }),
+			form(page).getByRole('button', { name: 'Pridėti žodį' }),
+			form(page).getByRole('button', { name: 'Pridėti junginius' }),
+			form(page).getByRole('button', { name: 'Atšaukti' })
+		]) {
+			await page.keyboard.press('Tab');
+			await expect(target).toBeFocused();
+		}
+	});
+
 	test('a verb page has no phrase button', async ({ page }) => {
 		await page.goto('verb/vaziuoti.html');
 		await expect(page.getByRole('button', { name: 'Pridėti į pratybas' })).toBeVisible();
@@ -457,7 +542,8 @@ test.describe('phrase cards on a noun page', () => {
 		await page.keyboard.press('Enter');
 		await expect(form(page).getByRole('radio', { name: 'Be įvardžio' })).toBeFocused();
 		for (const target of [
-			form(page).getByRole('combobox', { name: 'Būdvardis arba dalyvis' }),
+			field(page, FIRST),
+			form(page).getByRole('button', { name: 'Pridėti žodį' }),
 			form(page).getByRole('button', { name: 'Pridėti junginius' }),
 			form(page).getByRole('button', { name: 'Atšaukti' })
 		]) {
@@ -473,7 +559,8 @@ test.describe('phrase cards on a noun page', () => {
 		test(`the open form has no WCAG 2.2 AA violations axe can find in the ${scheme} scheme`, async ({ page }) => {
 			await page.emulateMedia({ colorScheme: scheme });
 			await openWith(page, oneDeck([]));
-			await addPhrase(page, 'Be įvardžio', '');
+			await fillWords(page, 'Be įvardžio', ['', '', '']);
+			await form(page).getByRole('button', { name: 'Pridėti junginius' }).click();
 			await expect(form(page).getByRole('status')).not.toBeEmpty();
 			const violations = (await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 			expect(violations).toEqual([]);

@@ -388,7 +388,22 @@ thead th.feminine.plural {
 	color: var(--muted);
 }
 
-/* The deck controls an entry page's script adds above its stressed tables. */
+/* The deck controls an entry page's script adds above its stressed tables. One gap parts the buttons
+   of a line and a field from its button, rather than a space, whose width depends on the system font. */
+.deck {
+	--deck-button-gap: 0.25rem;
+}
+
+.deck-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--deck-button-gap);
+}
+
+.deck-actions[hidden] {
+	display: none;
+}
+
 .deck p {
 	margin: 0.5rem 0;
 }
@@ -414,6 +429,23 @@ thead th.feminine.plural {
 	display: block;
 	margin-bottom: 0.25rem;
 	font-weight: bold;
+}
+
+/* A field and its `Pašalinti` button share a line while both fit, and the button wraps under the field on a phone. */
+.deck-phrase-word {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--deck-button-gap);
+}
+
+.deck-phrase-word label {
+	flex-basis: 100%;
+	margin-bottom: 0;
+}
+
+.deck-phrase-word input[type='text'] {
+	flex: 1 1 12rem;
 }
 
 .deck-phrase fieldset label {

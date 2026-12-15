@@ -4,7 +4,7 @@
  * from disk the practice app is not beside the page, so the controls stay out.
  */
 import { added, allHeld, DECK_LABELS as L, deckLine, full } from './labels';
-import { findWord, PHRASE_PRONOUNS, phraseCards, searchKey, type WordCells } from './phrase';
+import { findWord, PHRASE_PRONOUNS, phraseCards, repeatedAt, searchKey, type WordCells } from './phrase';
 import { rangeSelect } from './range-select';
 import { addCards, CARD_LIMIT, currentDeck, type Decks, type NewCard, parseDecks, STORAGE_KEY } from './store';
 
@@ -20,7 +20,8 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, attributes: Reco
 const ICONS = {
 	add: 'M12 5v14M5 12h14',
 	select: 'M4 6l2 2 4-4M4 16l2 2 4-4M13 7h7M13 17h7',
-	addSelected: 'M4 7l2 2 4-4M13 7h7M13 17h7M7 13v8M3 17h8'
+	addSelected: 'M4 7l2 2 4-4M13 7h7M13 17h7M7 13v8M3 17h8',
+	remove: 'M6 6l12 12M18 6L6 18'
 };
 
 /** A button with an icon before its text. The icon is hidden from screen readers, the text names the button. */
@@ -249,19 +250,62 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 	});
 	const pronounChoice = element('fieldset', { class: 'deck-phrase-pronoun' }, element('legend', {}, L.pronoun));
 	pronouns.forEach((input, i) => pronounChoice.append(element('label', {}, input, ' ', i ? PHRASE_PRONOUNS[i - 1].text : L.noPronoun), ' '));
-	const wordInput = element('input', { id: 'deck-phrase-word', type: 'text', list: 'deck-phrase-words', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'deck-phrase-message' });
 	const suggestions = element('datalist', { id: 'deck-phrase-words' });
 	const phraseMessage = element('p', { id: 'deck-phrase-message', class: 'deck-phrase-message', role: 'status', 'aria-live': 'polite' });
+	const addWord = iconButton('add', L.addWord);
 	const addPhrases = element('button', { type: 'button' }, L.addPhrases);
 	const cancelPhrase = element('button', { type: 'button' }, L.cancel);
+	const wordList = element('div', { class: 'deck-phrase-words' }, suggestions);
+	const addWordLine = element('p', { class: 'deck-actions' }, addWord);
 	const phraseForm = element(
 		'div',
 		{ class: 'deck-phrase', role: 'group', 'aria-label': L.phrase, hidden: '' },
 		pronounChoice,
-		element('p', { class: 'deck-phrase-word' }, element('label', { for: 'deck-phrase-word' }, L.word), ' ', wordInput, suggestions),
+		wordList,
+		addWordLine,
 		phraseMessage,
 		element('p', { class: 'deck-actions' }, addPhrases, ' ', cancelPhrase)
 	);
+	type WordRow = { row: HTMLParagraphElement; label: HTMLLabelElement; input: HTMLInputElement; remove: HTMLButtonElement | null };
+	const wordRows: WordRow[] = [];
+
+	/** Names each field by its place, and shows `Pridėti žodį` while there is room for another. */
+	function relabel(): void {
+		wordRows.forEach((row, i) => {
+			const name = i ? L.laterWords[i - 1] : L.word;
+			const id = i ? `deck-phrase-word-${i + 1}` : 'deck-phrase-word';
+			row.input.id = id;
+			row.label.setAttribute('for', id);
+			row.label.textContent = name;
+			if (row.remove) row.remove.setAttribute('aria-label', `${L.removeWord}: ${name}`);
+		});
+		addWordLine.hidden = wordRows.length > L.laterWords.length;
+	}
+
+	function addWordRow(): WordRow {
+		const input = element('input', { type: 'text', list: 'deck-phrase-words', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'deck-phrase-message' });
+		const label = element('label');
+		const remove = wordRows.length ? iconButton('remove', L.removeWord) : null;
+		const row = element('p', { class: 'deck-phrase-word' }, label, ' ', input);
+		if (remove) row.append(' ', remove);
+		const word: WordRow = { row, label, input, remove };
+		input.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter') void addPhraseCards();
+		});
+		if (remove)
+			remove.addEventListener('click', () => {
+				const at = wordRows.indexOf(word);
+				wordRows.splice(at, 1);
+				row.remove();
+				relabel();
+				wordRows[at - 1].input.focus();
+			});
+		wordRows.push(word);
+		wordList.insertBefore(row, suggestions);
+		relabel();
+		return word;
+	}
+	addWordRow();
 	const root = siteRoot();
 	let index: Promise<IndexEntry[]> | null = null;
 	let adding = false;
@@ -305,27 +349,38 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 		phraseMessage.textContent = '';
 		const checked = pronouns.filter((input) => input.checked)[0];
 		const pronoun = PHRASE_PRONOUNS.filter((p) => checked && p.entry === checked.value)[0];
-		const typed = wordInput.value;
-		if (!pronoun && !searchKey(typed)) {
-			phraseMessage.textContent = L.phraseNothing;
-			wordInput.focus();
+		const filled = wordRows.filter((row) => searchKey(row.input.value));
+		const refuse = (text: string, row: WordRow) => {
+			phraseMessage.textContent = text;
+			row.input.focus();
+		};
+		if (!pronoun && !filled.length) {
+			refuse(L.phraseNothing, wordRows[0]);
 			return;
 		}
 		adding = true;
 		try {
-			const word = searchKey(typed) ? findWord(await loadIndex(), typed) : undefined;
-			if (searchKey(typed) && !word) {
-				phraseMessage.textContent = L.phraseUnknown;
-				wordInput.focus();
+			const entries = filled.length ? await loadIndex() : [];
+			const found: IndexEntry[] = [];
+			for (const row of filled) {
+				const word = findWord(entries, row.input.value);
+				if (!word) {
+					refuse(L.phraseUnknown, row);
+					return;
+				}
+				found.push(word);
+			}
+			const repeated = repeatedAt(found.map((word) => word.u));
+			if (repeated >= 0) {
+				refuse(L.phraseRepeated, filled[repeated]);
 				return;
 			}
-			const pages = [pronoun && pronoun.page, word && word.u].filter((page): page is string => !!page);
+			const pages = [...(pronoun ? [pronoun.page] : []), ...found.map((word) => word.u)];
 			const words = await Promise.all(pages.map((page) => wordCells(root + page)));
 			const noun = { entry: section.dataset.entry!, baseForm: section.dataset.base!, gender: gender as 'masculine' | 'feminine', cells: cells.map(({ form }) => ({ cell: form.cell, label: form.label, forms: form.forms })) };
 			const cards = phraseCards(noun, words);
 			if (!cards.length) {
-				phraseMessage.textContent = L.phraseNoForms;
-				wordInput.focus();
+				refuse(L.phraseNoForms, filled[0] || wordRows[0]);
 				return;
 			}
 			closePhrase();
@@ -341,9 +396,7 @@ function start(mount: HTMLElement, section: HTMLElement, storage: Storage): void
 	phraseOpen.addEventListener('click', openPhrase);
 	cancelPhrase.addEventListener('click', closePhrase);
 	addPhrases.addEventListener('click', () => void addPhraseCards());
-	wordInput.addEventListener('keydown', (event) => {
-		if (event.key === 'Enter') void addPhraseCards();
-	});
+	addWord.addEventListener('click', () => addWordRow().input.focus());
 
 	addAll.addEventListener('click', () => add(cells.map((cell) => cell.form)));
 	select.addEventListener('click', startPicking);

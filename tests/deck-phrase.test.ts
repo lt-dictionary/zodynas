@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { findWord, type Noun, phraseCards, type WordCells } from '../src/deck/phrase';
+import { findWord, type Noun, phraseCards, repeatedAt, type WordCells } from '../src/deck/phrase';
 
 const CASES = ['nominative', 'genitive', 'dative', 'accusative', 'instrumental', 'locative', 'vocative'];
 const GATVE_FORMS: Record<string, string[]> = {
@@ -29,6 +29,13 @@ const naujas: WordCells = {
 naujas.cells['declension.feminine.singular.nominative'] = ['naujà'];
 naujas.cells['declension.feminine.plural.genitive'] = ['naujų̃'];
 naujas.cells['declension.feminine.singular.vocative'] = ['naujà'];
+
+const platus: WordCells = {
+	entry: 'adjective/platus',
+	cells: Object.fromEntries(['singular', 'plural'].flatMap((n) => CASES.map((c) => [`declension.feminine.${n}.${c}`, [`p-${n}-${c}`]])))
+};
+platus.cells['declension.feminine.singular.nominative'] = ['platì'];
+platus.cells['declension.feminine.plural.genitive'] = ['plačių̃'];
 
 describe('phrase cards', () => {
 	test('a pronoun and an adjective give 12 cards, without the vocative the pronoun lacks', () => {
@@ -70,6 +77,17 @@ describe('phrase cards', () => {
 		expect(cards[0].baseForm).toBe('n-plural-nominative gãtvės');
 	});
 
+	test('two adjectives give all 14 cards, their words in the order given', () => {
+		const cards = phraseCards(gatve, [naujas, platus]);
+		expect(cards).toHaveLength(14);
+		const genitive = cards.find((card) => card.cell === 'declension.plural.genitive')!;
+		expect(genitive.baseForm).toBe('naujà platì gãtvė');
+		expect(genitive.forms).toEqual(['naujų̃ plačių̃ gãtvių']);
+		expect(genitive.parts!.map((part) => part.entry)).toEqual(['adjective/naujas', 'adjective/platus', 'noun/gatve']);
+		const reversed = phraseCards(gatve, [platus, naujas]).find((card) => card.cell === 'declension.plural.genitive')!;
+		expect(reversed.forms).toEqual(['plačių̃ naujų̃ gãtvių']);
+	});
+
 	test('no word, or a word without a nominative, gives no card', () => {
 		expect(phraseCards(gatve, [])).toEqual([]);
 		expect(phraseCards(gatve, [{ entry: 'adjective/y', cells: {} }])).toEqual([]);
@@ -94,5 +112,18 @@ describe('the word a reader types', () => {
 
 	test.each(['naujs', 'namas', ''])('%s names no adjective or participle', (typed) => {
 		expect(findWord(entries, typed)).toBeUndefined();
+	});
+});
+
+describe('a word typed twice', () => {
+	test.each([
+		[[], -1],
+		[['adjective/naujas.html'], -1],
+		[['adjective/naujas.html', 'adjective/platus.html', 'adjective/senas.html'], -1],
+		[['adjective/naujas.html', 'adjective/naujas.html'], 1],
+		[['adjective/naujas.html', 'adjective/platus.html', 'adjective/naujas.html'], 2],
+		[['adjective/platus.html', 'adjective/naujas.html', 'adjective/naujas.html'], 2]
+	])('%j repeats at %i', (addresses, index) => {
+		expect(repeatedAt(addresses)).toBe(index);
 	});
 });

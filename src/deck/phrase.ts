@@ -63,6 +63,12 @@ export function phraseCards(noun: Noun, words: WordCells[]): NewCard[] {
 	return cards;
 }
 
+/** The index of the first address that came earlier in the list, or -1 when each is there once. */
+export function repeatedAt(addresses: string[]): number {
+	for (let i = 1; i < addresses.length; i++) if (addresses.indexOf(addresses[i]) < i) return i;
+	return -1;
+}
+
 /** A typed or stored word without stress marks, in lower case: what the search index's keys hold. */
 export const searchKey = (text: string) => text.normalize('NFD').replace(/[̀́̃]/g, '').normalize('NFC').toLowerCase().trim();
 

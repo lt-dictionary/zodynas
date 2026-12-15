@@ -15,9 +15,14 @@ export const DECK_LABELS = {
 	pronoun: 'Įvardis',
 	noPronoun: 'Be įvardžio',
 	word: 'Būdvardis arba dalyvis',
+	/** The names of the second and third word fields. */
+	laterWords: ['Antras būdvardis arba dalyvis', 'Trečias būdvardis arba dalyvis'],
+	addWord: 'Pridėti žodį',
+	removeWord: 'Pašalinti',
 	addPhrases: 'Pridėti junginius',
 	phraseNothing: 'Pasirinkite įvardį arba įrašykite būdvardį ar dalyvį.',
 	phraseUnknown: 'Tokio būdvardžio ar dalyvio žodyne nėra.',
+	phraseRepeated: 'Šis žodis jau įrašytas.',
 	phraseNoForms: 'Šiems žodžiams tinkamų formų nėra.',
 	phraseLoadFailed: 'Žodžių įkelti nepavyko.'
 };
